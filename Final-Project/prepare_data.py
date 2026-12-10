@@ -11,7 +11,8 @@ DATA = ROOT / 'Data'
 OUT = DATA / 'processed'
 START = pd.Timestamp('2026-11-12T00:00:00Z')
 END = pd.Timestamp('2026-11-14T00:00:00Z')
-RADIUS = 5000
+ASSOCIATION_RADIUS = 5000
+STUDY_BOUNDS = [[-122.75, 47.20], [-121.90, 48.15]]
 GAP = 120
 SAMPLE = 5
 COLORS = {'KSEA': [239, 151, 67], 'KBFI': [57, 180, 131], 'KPAE': [171, 135, 238]}
@@ -56,8 +57,8 @@ def read_airports(csv_path):
     return airports
 
 
-def airport_area(lat, lon, airports):
-    # I added the airport areas for this project. Overlaps use the nearest airport.
+def nearby_airport(lat, lon, airports):
+    # I use nearby reports to associate a track with an airport, not to clip its path.
     nearby = []
     for airport in airports:
         if abs(lat - airport['lat']) >= .046 or abs(lon - airport['lon']) >= .071:
@@ -66,7 +67,7 @@ def airport_area(lat, lon, airports):
         q = (math.sin((b - a) / 2) ** 2 + math.cos(a) * math.cos(b)
              * math.sin(math.radians(airport['lon'] - lon) / 2) ** 2)
         distance = 12742017.6 * math.asin(min(1, math.sqrt(q)))
-        if distance <= RADIUS:
+        if distance <= ASSOCIATION_RADIUS:
             nearby.append((distance, airport['id']))
     return min(nearby)[1] if nearby else 'REGION'
 
@@ -82,18 +83,20 @@ def sample_segment(group):
     return group.iloc[keep]
 
 
-def save_hourly_counts(df, output_dir):
+def save_hourly_counts(df, output_dir, associations):
     frames = []
-    airport_rows = df.loc[df['Area'].ne('REGION')]
-    # I use unique identifiers so repeated reports do not inflate the counts.
+    airport_rows = df[['hour_index', 'ICAO24', 'AircraftType', 'segment']].copy()
+    airport_rows['airport'] = airport_rows['segment'].map(associations)
+    airport_rows = airport_rows.explode('airport').dropna(subset=['airport'])
+    # I count the full associated track in each hour, including positions away from the airport.
     for rows, keys in [
         (df, ['hour_index']),
         (df, ['hour_index', 'AircraftType']),
-        (airport_rows, ['hour_index', 'Area']),
-        (airport_rows, ['hour_index', 'Area', 'AircraftType']),
+        (airport_rows, ['hour_index', 'airport']),
+        (airport_rows, ['hour_index', 'airport', 'AircraftType']),
     ]:
         counts = rows.groupby(keys)['ICAO24'].nunique().reset_index(name='distinct_aircraft')
-        counts = counts.rename(columns={'Area': 'airport', 'AircraftType': 'aircraft_type'})
+        counts = counts.rename(columns={'AircraftType': 'aircraft_type'})
         if 'airport' not in counts:
             counts['airport'] = 'ALL'
         if 'aircraft_type' not in counts:
@@ -104,28 +107,6 @@ def save_hourly_counts(df, output_dir):
     counts[columns].sort_values(columns[:3]).to_csv(
         output_dir / 'hourly_airport_counts.csv', index=False, lineterminator='\n'
     )
-
-
-def save_airport_areas(airports, output_dir):
-    features = []
-    for airport in airports:
-        ring = []
-        for step in range(73):
-            angle = 2 * math.pi * step / 72
-            lat = airport['lat'] + math.degrees(RADIUS / 6371008.8) * math.cos(angle)
-            lon = airport['lon'] + math.degrees(
-                RADIUS / (6371008.8 * math.cos(math.radians(airport['lat'])))
-            ) * math.sin(angle)
-            ring.append([lon, lat])
-        features.append({
-            'type': 'Feature',
-            'properties': {'id': airport['id'], 'name': airport['name'],
-                           'color': '#%02x%02x%02x' % tuple(airport['color'])},
-            'geometry': {'type': 'Polygon', 'coordinates': [ring]},
-        })
-    (output_dir / 'airport_areas.geojson').write_text(json.dumps(
-        {'type': 'FeatureCollection', 'features': features}, separators=(',', ':')
-    ))
 
 
 def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
@@ -164,6 +145,7 @@ def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
     )
     df = df.loc[valid].copy()
     invalid_rows = input_rows - len(df)
+    # In the source data, flag 1 marks a stale report and flag 2 starts a new leg.
     stale = df['Flags'].fillna(0).astype('int64').map(lambda flag: bool(flag & 1))
     stale_rows = int(stale.sum())
     df = df.loc[~stale].copy()
@@ -194,25 +176,30 @@ def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
     df['GroundSpeed'] = df['GroundSpeed'].round(1)
     df['Track'] = df['Track'].round(1)
 
-    # The airport assignment, path breaks, sampling, and hourly chart are my flight additions.
+    # I associate complete continuous tracks with nearby airports for the flight filters.
     airports = read_airports(airports_csv)
-    df['Area'] = [airport_area(lat, lon, airports) for lat, lon in df[['LAT', 'LON']].itertuples(index=False, name=None)]
+    df['Area'] = [nearby_airport(lat, lon, airports) for lat, lon in df[['LAT', 'LON']].itertuples(index=False, name=None)]
     df['hour_index'] = ((df['BaseDateTime'] - START).dt.total_seconds() // 3600).astype(int)
     new_segment = (
-        df['ICAO24'].ne(df['ICAO24'].shift())
+        df['ICAO24'].ne(df['ICAO24'].shift()).fillna(True)
         | df['elapsed'].diff().gt(GAP)
-        | df['Area'].ne(df['Area'].shift())
         | df['Flags'].fillna(0).astype('int64').map(lambda flag: bool(flag & 2))
     )
     df['segment'] = new_segment.cumsum()
 
+    associations = {
+        segment_id: group.loc[group['Area'].ne('REGION'), 'Area'].unique().tolist()
+        for segment_id, group in df.groupby('segment', sort=False)
+    }
     trips = []
     for segment_id, group in df.groupby('segment', sort=False):
         if len(group) < 2:
             continue
+        nearby = group.loc[group['Area'].ne('REGION'), 'Area'].value_counts()
+        primary = nearby.index[0] if len(nearby) else 'REGION'
         group = sample_segment(group)
         trip = {'id': len(trips), 'aircraftId': str(group['ICAO24'].iloc[0]),
-                'area': group['Area'].iloc[0]}
+                'area': primary, 'airports': associations[segment_id]}
         for col, key in static_columns.items():
             values = group[col].dropna() if col in group else pd.Series(dtype='object')
             values = values.astype('string').str.strip()
@@ -237,15 +224,16 @@ def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
         'display_timezone': 'America/Los_Angeles',
         'start_time_local': 'November 11, 2026, 4:00 p.m. PST',
         'end_time_local': 'November 13, 2026, 4:00 p.m. PST',
-        'airports': airports, 'airport_radius_m': RADIUS,
+        'airports': airports, 'airport_association_radius_m': ASSOCIATION_RADIUS,
+        'study_bounds': STUDY_BOUNDS,
         'sampling_interval_seconds': SAMPLE, 'maximum_gap_seconds': GAP,
         'distinct_regional_aircraft': int(df['ICAO24'].nunique()),
         'segment_count': len(trips), 'animation_points': sum(len(t['path']) for t in trips),
         'types': sorted(df['AircraftType'].unique().tolist()),
         'observation_statistics': {'valid_observations': len(df), 'stale_points_removed': stale_rows,
                                    'duplicate_rows_removed': duplicate_rows, 'invalid_rows_removed': invalid_rows},
-        'counting_method': 'Unique aircraft per UTC hour from cleaned observations before animation sampling. Overlapping 5 km airport areas use the nearest airport. Counts include ground activity and possible overflights, not airport operations.',
-        'converter_basis': 'Adapted from the GEOG 458 Lab 5 AccessAIS CSV converter, with an aircraft JSON reader, airport-area assignment, path segmentation, animation sampling, and hourly counts added for this project.',
+        'counting_method': 'Unique aircraft per UTC hour from cleaned observations before animation sampling. Airport selections count full continuous regional tracks that have at least one nearby report associated with that airport. A report is matched to its nearest airport within 5 km, but the entire track remains visible across the study region. A track can be associated with more than one airport. Counts include ground activity and possible overflights, not airport operations.',
+        'converter_basis': 'Adapted from the GEOG 458 Lab 5 AccessAIS CSV converter, with an aircraft JSON reader, airport-track association, path segmentation, animation sampling, and hourly counts added for this project.',
         'source_links': {'flight_data': 'https://www.adsb.lol/docs/open-data/historical',
                          'airports': 'https://ourairports.com/data/'},
     }
@@ -259,8 +247,7 @@ def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
     (output_dir / 'flight_trips.json.gz').write_bytes(gzip.compress(
         (output_dir / 'flight_trips.json').read_bytes(), compresslevel=6, mtime=0
     ))
-    save_hourly_counts(df, output_dir)
-    save_airport_areas(airports, output_dir)
+    save_hourly_counts(df, output_dir, associations)
     print(json.dumps({key: metadata[key] for key in ['input_rows', 'invalid_rows_removed', 'duplicate_rows_removed', 'stale_rows_removed', 'output_observations', 'distinct_regional_aircraft', 'segment_count', 'animation_points']}, indent=2))
     return trips, metadata
 

@@ -143,11 +143,11 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
     </header>
     <div id="panel-body">
       <section class="filter-panel" aria-label="Choose flight observations">
-        <label for="airport-filter">Airport area</label>
+        <label for="airport-filter">Airport</label>
         <select id="airport-filter" disabled><option value="ALL">All aircraft in the region</option><option value="KSEA">Sea-Tac · SEA</option><option value="KBFI">Boeing Field · BFI</option><option value="KPAE">Paine Field · PAE</option></select>
         <label for="type-filter">Aircraft model</label>
         <select id="type-filter" disabled><option value="ALL">All aircraft models</option></select>
-        <p class="help">Airport views show observations within 5 km. Hover over an aircraft for details.</p>
+        <p class="help">Airport selections follow associated tracks across the whole region. Hover over an aircraft for details.</p>
       </section>
       <section class="playback-panel" aria-label="Flight playback controls">
         <div class="playback-row"><button id="play-stop" class="play-button" aria-pressed="false" disabled><span aria-hidden="true">▶</span> Play</button><div class="clock"><label for="time-slider">Seattle local time</label><time id="time-display">Loading…</time></div></div>
@@ -170,13 +170,13 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
       </details>
       <details class="legend-section">
         <summary>Airport guide</summary>
-        <ul class="legend"><li><span class="swatch sea"></span><span>Sea-Tac</span><span class="airport-code">SEA</span></li><li><span class="swatch bfi"></span><span>Boeing Field</span><span class="airport-code">BFI</span></li><li><span class="swatch pae"></span><span>Paine Field, Everett</span><span class="airport-code">PAE</span></li><li><span class="swatch region"></span><span>Elsewhere in the region</span></li></ul>
+        <ul class="legend"><li><span class="swatch sea"></span><span>Sea-Tac</span><span class="airport-code">SEA</span></li><li><span class="swatch bfi"></span><span>Boeing Field</span><span class="airport-code">BFI</span></li><li><span class="swatch pae"></span><span>Paine Field, Everett</span><span class="airport-code">PAE</span></li><li><span class="swatch region"></span><span>Other regional tracks</span></li></ul>
         <p class="help">Select an airport marker to focus the map.</p>
       </details>
     <details class="data-card"><summary>About the data</summary>
       <p>For this project, I used recorded aircraft positions to replay the flights. The map joins nearby observations within short track segments.</p>
       <p>The two UTC archives cover <strong>Nov. 11, 4 p.m. to Nov. 13, 4 p.m. PST</strong>. All controls and charts display Seattle local time.</p>
-      <p>I count each aircraft once per hour before sampling the animation points. The counts include ground activity and possible overflights, so they are not takeoff or landing totals. If airport areas overlap, I assign the observation to the nearest airport.</p>
+      <p>I count each aircraft once per hour before sampling the animation points. Airport selections follow whole continuous tracks that pass near that airport, including their positions elsewhere in the region. A track can be associated with more than one airport. These counts include ground activity and possible overflights, so they are not takeoff or landing totals.</p>
       <p>Some hours have fewer observations because of quiet periods or missing reception. I leave long reporting gaps disconnected instead of drawing a route across them.</p>
       <p>Sources: <a href="https://www.adsb.lol/docs/open-data/historical" target="_blank" rel="noreferrer">ADSB.lol historical data</a> (ODbL 1.0) and <a href="https://ourairports.com/data/" target="_blank" rel="noreferrer">OurAirports</a> (public domain).</p>
       <p>AI disclosure: I adapted the Lab 5 data converter and built on the map and chart code from Labs 5 and 6 with help from ChatGPT 6.1Sol. ChatGPT also helped with flight-specific additions, debugging, testing, and documentation. The flight project idea, study area, dates, datasets, and design choices came from me.</p>
@@ -185,8 +185,8 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
     </div>
   </aside>
   <dialog id="comparison-dialog" aria-labelledby="comparison-title">
-    <div class="dialog-header"><div><p class="eyebrow dark">LOOK A LITTLE CLOSER</p><h2 id="comparison-title">Compare two airport areas</h2></div><button id="close-comparison" class="secondary">Close</button></div>
-    <p id="comparison-note">Distinct aircraft per hour within 5 km. Both charts share the same axes and aircraft-model filter.</p>
+    <div class="dialog-header"><div><p class="eyebrow dark">LOOK A LITTLE CLOSER</p><h2 id="comparison-title">Compare airport tracks</h2></div><button id="close-comparison" class="secondary">Close</button></div>
+    <p id="comparison-note">Distinct aircraft per hour on the regional tracks associated with each airport. Both charts share the same axes and aircraft-model filter.</p>
     <div class="comparison-grid"><section><label for="compare-left">First airport</label><select id="compare-left"><option value="KSEA">Sea-Tac</option><option value="KBFI">Boeing Field</option><option value="KPAE">Paine Field</option></select><div id="comparison-left" class="chart"></div></section><section><label for="compare-right">Second airport</label><select id="compare-right"><option value="KSEA">Sea-Tac</option><option value="KBFI">Boeing Field</option><option value="KPAE" selected>Paine Field</option></select><div id="comparison-right" class="chart"></div></section></div>
     <p id="comparison-status" role="status"></p>
   </dialog>
@@ -195,15 +195,15 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
 
 const MAPBOX_TOKEN = 'pk.eyJ1IjoiZmFsdHVuIiwiYSI6ImNtdXgwZDJycTAzdWYzMHEzeTAyOWJlazAifQ.zJ_jK-CGtFRupxK45AgFqQ';
 const AREA_COLORS = {ALL: [128, 214, 224], KSEA: [239,151,67], KBFI: [57,180,131], KPAE: [171,135,238], REGION: [209,227,240]};
-const state = {airport:'ALL', type:'ALL', time:68400, playing:false, speed:60, lastFrame:null, lastUI:0, filtered:[], counts:new Map(), mapReady:false};
-const $ = id => document.getElementById(id);
+const state = {airport:'ALL', type:'ALL', time:68400, playing:false, speed:60, lastFrame:null, lastUI:0, filtered:[], counts:{}, mapReady:false};
+function element(id) { return document.getElementById(id); }
 const dateFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', second:'2-digit', timeZoneName:'short'});
 const hourFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', month:'short', day:'numeric', hour:'numeric', timeZoneName:'short'});
 const shortFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', month:'short', day:'numeric', hour:'numeric'});
 let trips, metadata, map, overlay, chartView, timeOrigin, regionBounds;
 const getPath = d => d.path;
 const getTimestamps = d => d.timestamps;
-const tripColor = d => AREA_COLORS[d.area];
+const tripColor = d => AREA_COLORS[state.airport==='ALL'?d.area:state.airport];
 
 async function jsonFile(path) {
   const response = await fetch(path);
@@ -223,26 +223,25 @@ function airportName(id) {
   return id==='ALL' ? 'Seattle–Everett region' : metadata.airports.find(a=>a.id===id).name;
 }
 function localDate(seconds) { return new Date(timeOrigin+seconds*1000); }
-function seriesFor(area, type=state.type) { return state.counts.get(area+'|'+type) || Array(48).fill(0); }
+function seriesFor(area, type=state.type) { return state.counts[area+'|'+type] || Array(48).fill(0); }
 function selectedHour() { return Math.min(47,Math.floor(state.time/3600)); }
 function rgb(area) { return 'rgb('+AREA_COLORS[area].join(',')+')'; }
-function mapError(message) { $('map-error').hidden=false; $('map-error').textContent=message; }
+function mapError(message) { element('map-error').hidden=false; element('map-error').textContent=message; }
 function setPlaying(playing) {
   state.playing=playing;
   state.lastFrame=null;
-  $('play-stop').innerHTML=playing ? '<span aria-hidden="true">Ⅱ</span> Pause' : '<span aria-hidden="true">▶</span> Play';
-  $('play-stop').setAttribute('aria-pressed',String(playing));
+  element('play-stop').innerHTML=playing ? '<span aria-hidden="true">Ⅱ</span> Pause' : '<span aria-hidden="true">▶</span> Play';
+  element('play-stop').setAttribute('aria-pressed',String(playing));
 }
 function seek(seconds) {
   state.time=Math.max(0,Math.min(metadata.duration_seconds-1,seconds));
   state.lastFrame=null;
   renderFrame();
-  updateTimeUI();
 }
 
 // I use the D3 chart approach from Lab 6 for the hourly counts.
 function makeChart(container, values, color, sharedMaximum) {
-  const node=typeof container==='string' ? $(container) : container;
+  const node=element(container);
   const width=Math.max(260,node.clientWidth || 320), height=node.id==='hourly-chart'?145:200;
   const margin={top:12,right:12,bottom:29,left:36};
   const w=width-margin.left-margin.right, h=height-margin.top-margin.bottom;
@@ -261,10 +260,10 @@ function makeChart(container, values, color, sharedMaximum) {
   plot.append('path').datum(values).attr('d',d3.line().x((d,i)=>x(i)).y(d=>y(d))).attr('fill','none').attr('stroke',color).attr('stroke-width',2.2).attr('stroke-linejoin','round');
   plot.selectAll('.hour-dot').data(values).join('circle').attr('class','hour-dot').attr('cx',(d,i)=>x(i)).attr('cy',d=>y(d)).attr('r',2).attr('fill',color);
   const hitWidth=w/47;
-  plot.selectAll('.hour-hit').data(values).join('rect').attr('class','hour-hit').attr('x',(d,i)=>Math.max(0,x(i)-hitWidth/2)).attr('y',0).attr('width',(d,i)=>i===0||i===47?hitWidth/2:hitWidth).attr('height',h).attr('fill','transparent').attr('tabindex',0).attr('role','button').attr('aria-label',(d,i)=>hourFormat.format(localDate(i*3600))+': '+d+' distinct aircraft. Select this hour.')
+  const hourButtons=plot.selectAll('.hour-hit').data(values).join('rect').attr('class','hour-hit').attr('x',(d,i)=>Math.max(0,x(i)-hitWidth/2)).attr('y',0).attr('width',(d,i)=>i===0||i===47?hitWidth/2:hitWidth).attr('height',h).attr('fill','transparent').attr('tabindex',0).attr('role','button').attr('aria-label',(d,i)=>hourFormat.format(localDate(i*3600))+': '+d+' distinct aircraft. Select this hour.')
     .on('keydown',function(event){if(event.key==='Enter'||event.key===' '){event.preventDefault();this.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
   // I use the hour index so repeated counts still select the correct time.
-  plot.selectAll('.hour-hit').each(function(d,i){d3.select(this).on('click',()=>{setPlaying(false);seek(i*3600+1800);});}).append('title').text((d,i)=>hourFormat.format(localDate(i*3600))+': '+d+' aircraft');
+  hourButtons.each(function(d,i){d3.select(this).on('click',()=>{setPlaying(false);seek(i*3600+1800);});}).append('title').text((d,i)=>hourFormat.format(localDate(i*3600))+': '+d+' aircraft');
   const cursor=plot.append('line').attr('class','chart-cursor').attr('y1',0).attr('y2',h);
   return {cursor,x};
 }
@@ -274,48 +273,55 @@ function drawHourlyChart() {
 }
 function updateTimeUI(activeCount) {
   const date=localDate(state.time), hour=selectedHour();
-  $('time-display').dateTime=date.toISOString();
-  $('time-display').textContent=dateFormat.format(date);
-  $('time-slider').value=String(Math.floor(state.time));
-  $('time-slider').setAttribute('aria-valuetext',dateFormat.format(date));
-  $('hour-count').textContent=seriesFor(state.airport)[hour].toLocaleString();
-  $('selected-hour').textContent=hourFormat.format(localDate(hour*3600))+' · '+(state.type==='ALL'?'all aircraft models':state.type);
-  if(activeCount!==undefined) $('active-count').textContent=activeCount.toLocaleString();
+  element('time-display').dateTime=date.toISOString();
+  element('time-display').textContent=dateFormat.format(date);
+  element('time-slider').value=String(Math.floor(state.time));
+  element('time-slider').setAttribute('aria-valuetext',dateFormat.format(date));
+  element('hour-count').textContent=seriesFor(state.airport)[hour].toLocaleString();
+  element('selected-hour').textContent=hourFormat.format(localDate(hour*3600))+' · '+(state.type==='ALL'?'all aircraft models':state.type);
+  if(activeCount!==undefined) element('active-count').textContent=activeCount.toLocaleString();
   if(chartView) chartView.cursor.attr('x1',chartView.x(Math.min(47,state.time/3600))).attr('x2',chartView.x(Math.min(47,state.time/3600)));
 }
 // I give both airport charts the same scale, like my county comparison in Lab 6.
 function updateComparison() {
-  const left=$('compare-left'), right=$('compare-right');
+  const left=element('compare-left'), right=element('compare-right');
   if(left.value===right.value) right.value=metadata.airports.find(a=>a.id!==left.value).id;
-  [left,right].forEach((select,i)=>Array.from(select.options).forEach(option=>option.disabled=option.value===[right,left][i].value));
+  for(const option of left.options) {
+    option.disabled=option.value===right.value;
+  }
+  for(const option of right.options) {
+    option.disabled=option.value===left.value;
+  }
   const areas=[left.value,right.value], series=areas.map(a=>seriesFor(a)), maximum=Math.max(...series.flat(),1);
   areas.forEach((area,i)=>makeChart(i?'comparison-right':'comparison-left',series[i],rgb(area),maximum));
-  $('comparison-status').textContent=airportName(left.value)+' and '+airportName(right.value)+' · '+(state.type==='ALL'?'all aircraft models':state.type)+'. Counts describe observed presence, including possible overflights.';
+  element('comparison-status').textContent=airportName(left.value)+' and '+airportName(right.value)+' · '+(state.type==='ALL'?'all aircraft models':state.type)+'. Counts describe observed presence, including possible overflights.';
 }
 // I leave space for the left panel when I fit the map to the airports.
 function mapPadding() {
-  const panel=$('control-panel').getBoundingClientRect();
+  const panel=element('control-panel').getBoundingClientRect();
   if(innerWidth<=720) return {top:Math.min(panel.bottom+20,innerHeight*.64),bottom:40,left:25,right:40};
   return {top:45,bottom:40,left:Math.min(panel.right+30,innerWidth*.48),right:65};
 }
 function focusMap() {
   if(!state.mapReady)return;
-  const airport=metadata.airports.find(a=>a.id===state.airport);
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(airport) map.fitBounds([[airport.lon-.10,airport.lat-.07],[airport.lon+.10,airport.lat+.07]],{padding:mapPadding(),duration:reduced?0:650});
-  else map.fitBounds(regionBounds,{padding:mapPadding(),duration:reduced?0:650});
+  // I keep the whole study region visible for airport and model selections.
+  map.fitBounds(regionBounds,{padding:mapPadding(),duration:reduced?0:650});
 }
 // I update the map, count, and chart together when a filter changes.
 function applyFilters(moveMap=true) {
-  state.airport=$('airport-filter').value;
-  state.type=$('type-filter').value;
-  state.filtered=trips.filter(t=>(state.airport==='ALL'||t.area===state.airport)&&(state.type==='ALL'||t.type===state.type));
-  $('area-name').textContent=airportName(state.airport);
-  $('map-area-label').textContent=airportName(state.airport).toUpperCase();
-  if(state.mapReady)map.setPaintProperty('airport-fill','fill-opacity',['case',['==',['get','id'],state.airport],.13,.035]);
-  $('status').textContent=state.filtered.length ? metadata.distinct_regional_aircraft.toLocaleString()+' aircraft · 48 hours of observations loaded.' : 'No matching tracks. Try another airport or aircraft model.';
+  state.airport=element('airport-filter').value;
+  state.type=element('type-filter').value;
+  state.filtered=trips.filter(function(trip) {
+    const airportMatches=state.airport==='ALL'||trip.airports.includes(state.airport);
+    const modelMatches=state.type==='ALL'||trip.type===state.type;
+    return airportMatches&&modelMatches;
+  });
+  element('area-name').textContent=airportName(state.airport);
+  element('map-area-label').textContent=airportName(state.airport).toUpperCase();
+  element('status').textContent=state.filtered.length ? metadata.distinct_regional_aircraft.toLocaleString()+' aircraft · 48 hours of observations loaded.' : 'No matching tracks. Try another airport or aircraft model.';
   drawHourlyChart();
-  if($('comparison-dialog').open)updateComparison();
+  if(element('comparison-dialog').open)updateComparison();
   renderFrame();
   if(moveMap)focusMap();
 }
@@ -323,12 +329,26 @@ function applyFilters(moveMap=true) {
 function pointAt(segment,t) {
   const times=segment.timestamps;
   if(t<times[0]||t>times[times.length-1])return null;
-  let lo=0,hi=times.length-1;
-  while(lo+1<hi){const mid=(lo+hi)>>1;if(times[mid]<=t)lo=mid;else hi=mid;}
-  const ratio=(t-times[lo])/(times[hi]-times[lo]);
-  const a=segment.path[lo],b=segment.path[hi];
-  const alt=segment.altitudes[lo],speed=segment.speeds[lo];
-  return {position:[a[0]+(b[0]-a[0])*ratio,a[1]+(b[1]-a[1])*ratio],heading:segment.headings[lo],area:segment.area,aircraftId:segment.aircraftId,registration:segment.registration,type:segment.type,callsign:segment.callsign,altitude:alt,speed};
+  let before=0;
+  let after=times.length-1;
+  while(after-before>1) {
+    const middle=Math.floor((before+after)/2);
+    if(times[middle]<=t) {
+      before=middle;
+    } else {
+      after=middle;
+    }
+  }
+  const ratio=(t-times[before])/(times[after]-times[before]);
+  const start=segment.path[before];
+  const end=segment.path[after];
+  return {
+    position:[start[0]+(end[0]-start[0])*ratio,start[1]+(end[1]-start[1])*ratio],
+    heading:segment.headings[before], area:segment.area,
+    aircraftId:segment.aircraftId, registration:segment.registration,
+    type:segment.type, callsign:segment.callsign,
+    altitude:segment.altitudes[before], speed:segment.speeds[before]
+  };
 }
 function renderFrame() {
   if(!metadata)return;
@@ -337,7 +357,7 @@ function renderFrame() {
   if(overlay&&state.mapReady){
     overlay.setProps({layers:[
       new deck.TripsLayer({id:'flight-trails',data:state.filtered,getPath,getTimestamps,getColor:tripColor,currentTime:state.time,trailLength:120,widthMinPixels:2,opacity:.75,capRounded:true,jointRounded:true}),
-      new deck.IconLayer({id:'aircraft-positions',data:Array.from(active.values()),getPosition:d=>d.position,getIcon:()=>({url:'aircraft.svg',width:48,height:48,anchorY:24,mask:true}),getSize:19,getAngle:d=>-d.heading,getColor:d=>AREA_COLORS[d.area],sizeUnits:'pixels',pickable:true,billboard:true})
+      new deck.IconLayer({id:'aircraft-positions',data:Array.from(active.values()),getPosition:d=>d.position,getIcon:()=>({url:'aircraft.svg',width:48,height:48,anchorY:24,mask:true}),getSize:19,getAngle:d=>-d.heading,getColor:d=>AREA_COLORS[state.airport==='ALL'?d.area:state.airport],sizeUnits:'pixels',pickable:true,billboard:true})
     ]});
   }
   updateTimeUI(active.size);
@@ -353,7 +373,7 @@ function animate(now) {
   requestAnimationFrame(animate);
 }
 // I use Mapbox for the map and deck.gl for the moving aircraft and trails.
-function setupMap(areas) {
+function setupMap() {
   mapboxgl.accessToken=MAPBOX_TOKEN;
   map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',bounds:regionBounds,fitBoundsOptions:{padding:mapPadding()},attributionControl:true});
   map.addControl(new mapboxgl.NavigationControl({showCompass:true}),'top-right');
@@ -361,18 +381,15 @@ function setupMap(areas) {
   map.addControl(overlay);
   map.on('error',event=>{if(event.error?.status===401||event.error?.status===403)mapError('Mapbox could not authorize this map. Check the course Mapbox token in Farukaltun_finalproject.html.');else if(!state.mapReady)mapError('The map could not load. Check your internet connection and Mapbox token. The playback controls and charts can still be explored.');});
   map.on('load',()=>{
-    state.mapReady=true;$('map-error').hidden=true;
-    map.addSource('airport-areas',{type:'geojson',data:areas});
-    map.addLayer({id:'airport-fill',type:'fill',source:'airport-areas',paint:{'fill-color':['get','color'],'fill-opacity':.035}});
-    map.addLayer({id:'airport-outline',type:'line',source:'airport-areas',paint:{'line-color':['get','color'],'line-width':1.2,'line-opacity':.7,'line-dasharray':[3,3]}});
+    state.mapReady=true;element('map-error').hidden=true;
     map.addSource('airports',{type:'geojson',data:{type:'FeatureCollection',features:metadata.airports.map(a=>({type:'Feature',properties:{id:a.id,name:a.name,color:rgb(a.id)},geometry:{type:'Point',coordinates:[a.lon,a.lat]}}))}});
     map.addLayer({id:'airport-points',type:'circle',source:'airports',paint:{'circle-color':['get','color'],'circle-radius':6,'circle-stroke-color':'#122334','circle-stroke-width':2}});
     map.addLayer({id:'airport-labels',type:'symbol',source:'airports',layout:{'text-field':['get','name'],'text-font':['Open Sans Semibold','Arial Unicode MS Bold'],'text-size':13,'text-anchor':'left','text-offset':[.8,0],'text-allow-overlap':true},paint:{'text-color':'#e5f0f8','text-halo-color':'#102333','text-halo-width':2}});
     const popup=new mapboxgl.Popup({closeButton:false,closeOnClick:false});
     for(const layer of ['airport-points','airport-labels']){
-      map.on('mouseenter',layer,event=>{map.getCanvas().style.cursor='pointer';const f=event.features[0];popup.setLngLat(f.geometry.coordinates).setText(f.properties.name+' · click to explore the 5 km area').addTo(map);});
+      map.on('mouseenter',layer,event=>{map.getCanvas().style.cursor='pointer';const f=event.features[0];popup.setLngLat(f.geometry.coordinates).setText(f.properties.name+' · click to follow associated regional tracks').addTo(map);});
       map.on('mouseleave',layer,()=>{map.getCanvas().style.cursor='';popup.remove();});
-      map.on('click',layer,event=>{$('airport-filter').value=event.features[0].properties.id;popup.remove();applyFilters();});
+      map.on('click',layer,event=>{element('airport-filter').value=event.features[0].properties.id;popup.remove();applyFilters();});
     }
     renderFrame();
   });
@@ -380,46 +397,46 @@ function setupMap(areas) {
 async function main() {
   try{
     if(!window.mapboxgl||!window.deck||!window.d3)throw new Error('A map library did not load. Check your internet connection and reload.');
-    const results=await Promise.all([loadTrips(),jsonFile('Data/processed/flight_trips_metadata.json'),d3.csv('Data/processed/hourly_airport_counts.csv'),jsonFile('Data/processed/airport_areas.geojson')]);
+    const results=await Promise.all([loadTrips(),jsonFile('Data/processed/flight_trips_metadata.json'),d3.csv('Data/processed/hourly_airport_counts.csv')]);
     [trips,metadata]=results;
     timeOrigin=Date.parse(metadata.time_origin_utc);
-    regionBounds=[[-122.70,47.25],[-121.98,48.08]];
+    regionBounds=metadata.study_bounds||[[-122.75,47.20],[-121.90,48.15]];
     for(const row of results[2]){
       const key=row.airport+'|'+row.aircraft_type;
-      if(!state.counts.has(key))state.counts.set(key,Array(48).fill(0));
-      state.counts.get(key)[+row.hour_index]=+row.distinct_aircraft;
+      if(!state.counts[key]) state.counts[key]=Array(48).fill(0);
+      state.counts[key][+row.hour_index]=+row.distinct_aircraft;
     }
-    for(const type of metadata.types){const option=document.createElement('option');option.value=type;option.textContent=type;$('type-filter').append(option);}
-    ['airport-filter','type-filter','reset-view','open-comparison','play-stop','playback-speed','time-slider'].forEach(id=>$(id).disabled=false);
-    $('time-slider').max=String(metadata.duration_seconds-1);
-    $('airport-filter').addEventListener('change',()=>applyFilters());
-    $('type-filter').addEventListener('change',()=>applyFilters(false));
-    $('play-stop').addEventListener('click',()=>{if(state.time>=metadata.duration_seconds-1)seek(0);setPlaying(!state.playing);});
-    $('playback-speed').addEventListener('change',event=>state.speed=+event.target.value);
-    $('time-slider').addEventListener('input',event=>{setPlaying(false);seek(+event.target.value);});
-    $('reset-view').addEventListener('click',()=>{$('airport-filter').value='ALL';$('type-filter').value='ALL';$('playback-speed').value='60';state.speed=60;setPlaying(false);state.time=68400;applyFilters();});
-    $('open-comparison').addEventListener('click',()=>{$('comparison-dialog').showModal();updateComparison();});
-    $('close-comparison').addEventListener('click',()=>$('comparison-dialog').close());
-    $('comparison-dialog').addEventListener('click',event=>{if(event.target===$('comparison-dialog')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.target.close();}});
-    $('compare-left').addEventListener('change',updateComparison);$('compare-right').addEventListener('change',updateComparison);
+    for(const type of metadata.types){const option=document.createElement('option');option.value=type;option.textContent=type;element('type-filter').append(option);}
+    ['airport-filter','type-filter','reset-view','open-comparison','play-stop','playback-speed','time-slider'].forEach(id=>element(id).disabled=false);
+    element('time-slider').max=String(metadata.duration_seconds-1);
+    element('airport-filter').addEventListener('change',()=>applyFilters());
+    element('type-filter').addEventListener('change',()=>applyFilters());
+    element('play-stop').addEventListener('click',()=>{if(state.time>=metadata.duration_seconds-1)seek(0);setPlaying(!state.playing);});
+    element('playback-speed').addEventListener('change',event=>state.speed=+event.target.value);
+    element('time-slider').addEventListener('input',event=>{setPlaying(false);seek(+event.target.value);});
+    element('reset-view').addEventListener('click',()=>{element('airport-filter').value='ALL';element('type-filter').value='ALL';element('playback-speed').value='60';state.speed=60;setPlaying(false);state.time=68400;applyFilters();});
+    element('open-comparison').addEventListener('click',()=>{element('comparison-dialog').showModal();updateComparison();});
+    element('close-comparison').addEventListener('click',()=>element('comparison-dialog').close());
+    element('comparison-dialog').addEventListener('click',event=>{if(event.target===element('comparison-dialog')){const r=event.target.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)event.target.close();}});
+    element('compare-left').addEventListener('change',updateComparison);element('compare-right').addEventListener('change',updateComparison);
     let resizeTimer;
-    window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(state.mapReady){map.resize();focusMap();}drawHourlyChart();if($('comparison-dialog').open)updateComparison();},180);});
-    const toggle=$('toggle-panel');
+    window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(state.mapReady){map.resize();focusMap();}drawHourlyChart();if(element('comparison-dialog').open)updateComparison();},180);});
+    const toggle=element('toggle-panel');
     function showControls(show) {
-      $('panel-body').hidden=!show;
+      element('panel-body').hidden=!show;
       toggle.textContent=show?'Hide':'Show';
       toggle.setAttribute('aria-expanded',String(show));
       toggle.setAttribute('aria-label',(show?'Hide':'Show')+' map controls');
       if(state.mapReady){map.resize();focusMap();}
     }
-    toggle.addEventListener('click',()=>showControls($('panel-body').hidden));
+    toggle.addEventListener('click',()=>showControls(element('panel-body').hidden));
     if(innerWidth<=720)showControls(false);
-    $('control-panel').addEventListener('toggle',()=>{drawHourlyChart();if(state.mapReady)focusMap();},true);
-    setupMap(results[3]);
+    element('control-panel').addEventListener('toggle',()=>{drawHourlyChart();if(state.mapReady)focusMap();},true);
+    setupMap();
     applyFilters(false);
-    $('status').textContent=metadata.distinct_regional_aircraft.toLocaleString()+' aircraft · 48 hours of observations loaded.';
+    element('status').textContent=metadata.distinct_regional_aircraft.toLocaleString()+' aircraft · 48 hours of observations loaded.';
     requestAnimationFrame(animate);
-  }catch(error){$('status').textContent=error.message;mapError(error.message+' Open this project through a local HTTP server, as described in README.md.');console.error(error);}
+  }catch(error){element('status').textContent=error.message;mapError(error.message+' Open this project through a local HTTP server, as described in README.md.');console.error(error);}
 }
 // I wait for the lab libraries to load before starting the map.
 window.addEventListener('DOMContentLoaded', main);

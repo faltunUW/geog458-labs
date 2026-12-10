@@ -19,7 +19,7 @@ python3 -m http.server 8787 --bind 127.0.0.1
 Then open [the local map](http://127.0.0.1:8787/Farukaltun_finalproject.html). The server needs to stay running while the map is open. Opening Farukaltun_finalproject.html directly will not load the data correctly. Internet access is needed for Mapbox and the map/chart libraries. I reused my public Mapbox token from Lab 5.
 
 - Press Play, move the time slider, or change the playback speed to explore the recorded flights.
-- Choose an airport area and aircraft model, or hover over an aircraft for its reported details.
+- Choose an airport and aircraft model, or hover over an aircraft for its reported details.
 - Select an hour in the chart to move the map to that time.
 - Use Compare airports to view two hourly charts with matching axes.
 - Use Hide and Show to manage the left panel, or Reset view to return to the starting view.
@@ -30,7 +30,7 @@ I used the November 12 and 13, 2026 UTC archives. These cover November 11 at 4 p
 
 Flight observations came from [ADSB.lol](https://www.adsb.lol/docs/open-data/historical), and airport locations came from [OurAirports](https://ourairports.com/data/). The prepared regional data contain 1,731 distinct aircraft. Source links, fields, processing steps, and attribution are in [Data/README.md](Data/README.md).
 
-I use 5 km airport areas. The hourly chart counts each observed aircraft once per hour, before animation sampling. Overlapping areas use the nearest airport. Counts can include ground activity and overflights, so they are not official takeoff or landing totals. Missing reception can also affect the results.
+Airport selections show complete continuous tracks across the Seattle–Everett study region. I associate a track with an airport when a report passes within 5 km of it, using the nearest airport if proximity areas overlap. This only links the track to an airport; it does not limit where the track is displayed. A track can be associated with more than one airport. The hourly charts count distinct aircraft on these regional tracks, including possible overflights and ground activity, rather than official takeoffs or landings. Missing reception can also affect the results.
 
 ## How I organized the code
 
@@ -43,7 +43,7 @@ I use 5 km airport areas. The hourly chart counts each observed aircraft once pe
 
 In the script block in Farukaltun_finalproject.html, applyFilters updates the map and chart together, renderFrame draws the aircraft and trails, and updateComparison gives both airport charts the same scale. These follow the map and chart patterns I worked with in Labs 5 and 6.
 
-I adapted the Lab 5 AccessAIS converter's pandas cleaning, keep-last deduplication, chronological sorting, shared UTC time axis, grouped path arrays, static attributes, and JSON writing. I added the aircraft JSON reader, airport areas, path splitting, animation sampling, and hourly summaries for this flight project.
+I adapted the Lab 5 AccessAIS converter's pandas cleaning, keep-last deduplication, chronological sorting, shared UTC time axis, grouped path arrays, static attributes, and JSON writing. I added the aircraft JSON reader, airport-track associations, path splitting, animation sampling, and hourly summaries for this flight project.
 
 To rebuild the prepared data from the included regional inputs, run:
 
