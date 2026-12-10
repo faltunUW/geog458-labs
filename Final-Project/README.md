@@ -37,11 +37,13 @@ I use 5 km airport areas. The hourly chart counts each observed aircraft once pe
 | File | What it does |
 | --- | --- |
 | Farukaltun_finalproject.html | Contains the page layout, CSS styles, and browser JavaScript together, like Labs 5 and 6. It loads the data and connects Mapbox, deck.gl, controls, and D3 charts. |
-| prepare_data.py | Cleans the Seattle source observations and creates the animation paths and hourly counts. |
+| prepare_data.py | Adapts the Lab 5 converter to clean aircraft observations and create animation paths and hourly counts. |
 | Data/processed | Contains the files loaded by the website. |
 | Data/seattle_subset | Contains the regional source inputs used by the preparation script. |
 
 In the script block in Farukaltun_finalproject.html, applyFilters updates the map and chart together, renderFrame draws the aircraft and trails, and updateComparison gives both airport charts the same scale. These follow the map and chart patterns I worked with in Labs 5 and 6.
+
+I adapted the Lab 5 AccessAIS converter's pandas cleaning, keep-last deduplication, chronological sorting, shared UTC time axis, grouped path arrays, static attributes, and JSON writing. I added the aircraft JSON reader, airport areas, path splitting, animation sampling, and hourly summaries for this flight project.
 
 To rebuild the prepared data from the included regional inputs, run:
 
@@ -49,8 +51,8 @@ To rebuild the prepared data from the included regional inputs, run:
 python3 prepare_data.py
 ```
 
-The preparation script uses the Python standard library. The original worldwide archives stay in my local working folder and are excluded from GitHub because of their size.
+The preparation script uses pandas, like the Lab 5 notebook. If it is not installed in my local Python environment, I can install it with `python3 -m pip install pandas`. The original worldwide archives stay in my local working folder and are excluded from GitHub because of their size.
 
 ## AI disclosure
 
-I built on and extended code from Labs 5 and 6 with help from ChatGPT 6.1Sol, including writing new code, processing the flight data, and debugging the project. The flight project idea, study area, dates, datasets, and design choices came from me.
+I adapted the Lab 5 data converter and built on the map and chart code from Labs 5 and 6 with help from ChatGPT 6.1Sol. ChatGPT also helped with flight-specific additions, debugging, testing, and documentation. The flight project idea, study area, dates, datasets, and design choices came from me.

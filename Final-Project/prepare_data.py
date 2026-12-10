@@ -1,110 +1,275 @@
+import csv
+import gzip
+import json
+import math
 from pathlib import Path
-from collections import defaultdict, Counter
-from datetime import datetime, timezone
-import csv, gzip, json, math
+
+import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / 'Data'
 OUT = DATA / 'processed'
-ORIGIN = datetime(2026, 11, 12, tzinfo=timezone.utc).timestamp()
-END = ORIGIN + 48 * 3600
+START = pd.Timestamp('2026-11-12T00:00:00Z')
+END = pd.Timestamp('2026-11-14T00:00:00Z')
 RADIUS = 5000
 GAP = 120
 SAMPLE = 5
-COLORS = {'KSEA': [239, 151, 67], 'KBFI': [57, 180, 131], 'KPAE': [171, 135, 238], 'REGION': [209, 227, 240]}
+COLORS = {'KSEA': [239, 151, 67], 'KBFI': [57, 180, 131], 'KPAE': [171, 135, 238]}
 
-# I use distance from the airport point to check the 5 km area.
-def distance(lat, lon, airport):
-    a, b = math.radians(lat), math.radians(airport['lat'])
-    q = math.sin((b-a)/2)**2 + math.cos(a)*math.cos(b)*math.sin(math.radians(airport['lon']-lon)/2)**2
-    return 12742017.6 * math.asin(min(1, math.sqrt(q)))
+
+def read_flight_json(json_path):
+    """Put the aircraft observations into columns for the Lab 5 conversion steps."""
+    rows = []
+    with gzip.open(json_path, 'rt', encoding='utf-8') as f:
+        for line in f:
+            aircraft = json.loads(line)
+            callsign = None
+            for point in aircraft['trace']:
+                if len(point) < 9:
+                    continue
+                if isinstance(point[8], dict) and point[8].get('flight'):
+                    callsign = point[8]['flight'].strip()
+                rows.append((
+                    aircraft['icao'], aircraft['timestamp'] + point[0],
+                    point[1], point[2], aircraft.get('r'), aircraft.get('t'),
+                    callsign, point[3], point[4], point[5], point[6],
+                ))
+    columns = ['ICAO24', 'BaseDateTime', 'LAT', 'LON', 'Registration',
+               'AircraftType', 'CallSign', 'Altitude', 'GroundSpeed', 'Track', 'Flags']
+    frame = pd.DataFrame(rows, columns=columns)
+    frame['BaseDateTime'] = pd.to_datetime(
+        frame['BaseDateTime'], unit='s', errors='coerce', utc=True
+    )
+    return frame
+
+
+def read_airports(csv_path):
+    labels = {'KSEA': 'Sea-Tac', 'KBFI': 'Boeing Field', 'KPAE': 'Paine Field'}
+    with Path(csv_path).open(newline='', encoding='utf-8-sig') as f:
+        airports = [
+            {'id': row['ident'], 'name': labels[row['ident']], 'fullName': row['name'],
+             'lat': float(row['latitude_deg']), 'lon': float(row['longitude_deg']),
+             'elevation': float(row['elevation_ft']), 'color': COLORS[row['ident']]}
+            for row in csv.DictReader(f) if row['ident'] in labels
+        ]
+    airports.sort(key=lambda a: list(labels).index(a['id']))
+    return airports
+
+
+def airport_area(lat, lon, airports):
+    # I added the airport areas for this project. Overlaps use the nearest airport.
+    nearby = []
+    for airport in airports:
+        if abs(lat - airport['lat']) >= .046 or abs(lon - airport['lon']) >= .071:
+            continue
+        a, b = math.radians(lat), math.radians(airport['lat'])
+        q = (math.sin((b - a) / 2) ** 2 + math.cos(a) * math.cos(b)
+             * math.sin(math.radians(airport['lon'] - lon) / 2) ** 2)
+        distance = 12742017.6 * math.asin(min(1, math.sqrt(q)))
+        if distance <= RADIUS:
+            nearby.append((distance, airport['id']))
+    return min(nearby)[1] if nearby else 'REGION'
+
+
+def sample_segment(group):
+    # I sample the animation separately from the observations used by the chart.
+    times = group['elapsed'].tolist()
+    keep = [0]
+    for i in range(1, len(times) - 1):
+        if times[i] - times[keep[-1]] >= SAMPLE or times[i + 1] - times[i] > GAP - SAMPLE:
+            keep.append(i)
+    keep.append(len(times) - 1)
+    return group.iloc[keep]
+
+
+def save_hourly_counts(df, output_dir):
+    frames = []
+    airport_rows = df.loc[df['Area'].ne('REGION')]
+    # I use unique identifiers so repeated reports do not inflate the counts.
+    for rows, keys in [
+        (df, ['hour_index']),
+        (df, ['hour_index', 'AircraftType']),
+        (airport_rows, ['hour_index', 'Area']),
+        (airport_rows, ['hour_index', 'Area', 'AircraftType']),
+    ]:
+        counts = rows.groupby(keys)['ICAO24'].nunique().reset_index(name='distinct_aircraft')
+        counts = counts.rename(columns={'Area': 'airport', 'AircraftType': 'aircraft_type'})
+        if 'airport' not in counts:
+            counts['airport'] = 'ALL'
+        if 'aircraft_type' not in counts:
+            counts['aircraft_type'] = 'ALL'
+        frames.append(counts)
+    counts = pd.concat(frames, ignore_index=True)
+    columns = ['hour_index', 'airport', 'aircraft_type', 'distinct_aircraft']
+    counts[columns].sort_values(columns[:3]).to_csv(
+        output_dir / 'hourly_airport_counts.csv', index=False, lineterminator='\n'
+    )
+
+
+def save_airport_areas(airports, output_dir):
+    features = []
+    for airport in airports:
+        ring = []
+        for step in range(73):
+            angle = 2 * math.pi * step / 72
+            lat = airport['lat'] + math.degrees(RADIUS / 6371008.8) * math.cos(angle)
+            lon = airport['lon'] + math.degrees(
+                RADIUS / (6371008.8 * math.cos(math.radians(airport['lat'])))
+            ) * math.sin(angle)
+            ring.append([lon, lat])
+        features.append({
+            'type': 'Feature',
+            'properties': {'id': airport['id'], 'name': airport['name'],
+                           'color': '#%02x%02x%02x' % tuple(airport['color'])},
+            'geometry': {'type': 'Polygon', 'coordinates': [ring]},
+        })
+    (output_dir / 'airport_areas.geojson').write_text(json.dumps(
+        {'type': 'FeatureCollection', 'features': features}, separators=(',', ':')
+    ))
+
+
+def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
+    """Adapt the Lab 5 AccessAIS converter to the aircraft data and map outputs."""
+    frames = []
+    required = {'ICAO24', 'BaseDateTime', 'LAT', 'LON'}
+    static_columns = {'Registration': 'registration', 'AircraftType': 'type', 'CallSign': 'callsign'}
+    dynamic_columns = {'Altitude': 'altitudes', 'GroundSpeed': 'speeds', 'Track': 'headings'}
+
+    # These cleaning, grouping, time-axis, and JSON-writing steps come from Lab 5.
+    for json_path in json_paths:
+        frame = read_flight_json(json_path)
+        frame.columns = frame.columns.str.strip()
+        missing = required - set(frame.columns)
+        if missing:
+            raise ValueError(f'{json_path}: Missing required columns: {sorted(missing)}')
+        keep = required | set(static_columns) | set(dynamic_columns) | {'Flags'}
+        frames.append(frame[[c for c in frame.columns if c in keep]])
+    if not frames:
+        raise ValueError('Specify at least one flight data file.')
+
+    df = pd.concat(frames, ignore_index=True)
+    input_rows = len(df)
+    df['ICAO24'] = df['ICAO24'].astype('string').str.strip().str.lower()
+    df['BaseDateTime'] = pd.to_datetime(df['BaseDateTime'], errors='coerce', utc=True)
+    for col in {'LAT', 'LON', 'Flags'} | set(dynamic_columns):
+        if col in df:
+            df[col] = pd.to_numeric(df[col], errors='coerce')
+            df[col] = df[col].replace([math.inf, -math.inf], float('nan'))
+    valid = (
+        df['ICAO24'].str.fullmatch(r'~?[0-9a-f]{6}', na=False)
+        & df['ICAO24'].ne('000000')
+        & df['BaseDateTime'].notna()
+        & df['BaseDateTime'].ge(START) & df['BaseDateTime'].lt(END)
+        & df['LAT'].between(-90, 90) & df['LON'].between(-180, 180)
+    )
+    df = df.loc[valid].copy()
+    invalid_rows = input_rows - len(df)
+    stale = df['Flags'].fillna(0).astype('int64').map(lambda flag: bool(flag & 1))
+    stale_rows = int(stale.sum())
+    df = df.loc[~stale].copy()
+    if df.empty:
+        raise ValueError('No rows have valid aircraft identifiers, times, and coordinates.')
+
+    # Like Lab 5, I keep the last duplicate and then sort the observations.
+    before = len(df)
+    df = df.drop_duplicates(['ICAO24', 'BaseDateTime'], keep='last')
+    duplicate_rows = before - len(df)
+    df = df.sort_values(['ICAO24', 'BaseDateTime'], kind='stable')
+    time_origin = df['BaseDateTime'].min().floor('D')
+    df['elapsed'] = (df['BaseDateTime'] - time_origin).dt.total_seconds().round(2)
+
+    def scalar(value):
+        if pd.isna(value):
+            return None
+        return value.item() if hasattr(value, 'item') else value
+
+    # I use the latest valid aircraft model, following Lab 5's static attributes.
+    def latest_text(values):
+        values = values.dropna().astype('string').str.strip()
+        values = values[values.ne('')]
+        return scalar(values.iloc[-1]) if len(values) else None
+
+    models = df.groupby('ICAO24', sort=False)['AircraftType'].agg(latest_text)
+    df['AircraftType'] = df['ICAO24'].map(models).fillna('Unknown')
+    df['GroundSpeed'] = df['GroundSpeed'].round(1)
+    df['Track'] = df['Track'].round(1)
+
+    # The airport assignment, path breaks, sampling, and hourly chart are my flight additions.
+    airports = read_airports(airports_csv)
+    df['Area'] = [airport_area(lat, lon, airports) for lat, lon in df[['LAT', 'LON']].itertuples(index=False, name=None)]
+    df['hour_index'] = ((df['BaseDateTime'] - START).dt.total_seconds() // 3600).astype(int)
+    new_segment = (
+        df['ICAO24'].ne(df['ICAO24'].shift())
+        | df['elapsed'].diff().gt(GAP)
+        | df['Area'].ne(df['Area'].shift())
+        | df['Flags'].fillna(0).astype('int64').map(lambda flag: bool(flag & 2))
+    )
+    df['segment'] = new_segment.cumsum()
+
+    trips = []
+    for segment_id, group in df.groupby('segment', sort=False):
+        if len(group) < 2:
+            continue
+        group = sample_segment(group)
+        trip = {'id': len(trips), 'aircraftId': str(group['ICAO24'].iloc[0]),
+                'area': group['Area'].iloc[0]}
+        for col, key in static_columns.items():
+            values = group[col].dropna() if col in group else pd.Series(dtype='object')
+            values = values.astype('string').str.strip()
+            values = values[values.ne('')]
+            trip[key] = scalar(values.iloc[-1]) if len(values) else None
+        trip['path'] = group[['LON', 'LAT']].astype(float).round(6).values.tolist()
+        trip['timestamps'] = group['elapsed'].tolist()
+        for col, key in dynamic_columns.items():
+            if col in group:
+                trip[key] = [scalar(value) for value in group[col]]
+        trips.append(trip)
+
+    metadata = {
+        'time_origin_utc': time_origin.isoformat(),
+        'timestamp_unit': 'seconds since time_origin_utc',
+        'coordinate_order': ['longitude', 'latitude'],
+        'altitude_unit': 'feet', 'speed_unit': 'knots', 'angle_unit': 'degrees',
+        'input_rows': input_rows, 'invalid_rows_removed': invalid_rows,
+        'duplicate_rows_removed': duplicate_rows, 'stale_rows_removed': stale_rows,
+        'output_observations': len(df), 'max_timestamp': float(df['elapsed'].max()),
+        'end_time_utc': END.isoformat(), 'duration_seconds': int((END - time_origin).total_seconds()),
+        'display_timezone': 'America/Los_Angeles',
+        'start_time_local': 'November 11, 2026, 4:00 p.m. PST',
+        'end_time_local': 'November 13, 2026, 4:00 p.m. PST',
+        'airports': airports, 'airport_radius_m': RADIUS,
+        'sampling_interval_seconds': SAMPLE, 'maximum_gap_seconds': GAP,
+        'distinct_regional_aircraft': int(df['ICAO24'].nunique()),
+        'segment_count': len(trips), 'animation_points': sum(len(t['path']) for t in trips),
+        'types': sorted(df['AircraftType'].unique().tolist()),
+        'observation_statistics': {'valid_observations': len(df), 'stale_points_removed': stale_rows,
+                                   'duplicate_rows_removed': duplicate_rows, 'invalid_rows_removed': invalid_rows},
+        'counting_method': 'Unique aircraft per UTC hour from cleaned observations before animation sampling. Overlapping 5 km airport areas use the nearest airport. Counts include ground activity and possible overflights, not airport operations.',
+        'converter_basis': 'Adapted from the GEOG 458 Lab 5 AccessAIS CSV converter, with an aircraft JSON reader, airport-area assignment, path segmentation, animation sampling, and hourly counts added for this project.',
+        'source_links': {'flight_data': 'https://www.adsb.lol/docs/open-data/historical',
+                         'airports': 'https://ourairports.com/data/'},
+    }
+    assert trips and all(len(t['path']) == len(t['timestamps']) == len(t['altitudes']) == len(t['speeds']) == len(t['headings']) for t in trips)
+    assert all(all(0 < b - a <= GAP for a, b in zip(t['timestamps'], t['timestamps'][1:])) for t in trips)
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for filename, data in [('flight_trips.json', trips), ('flight_trips_metadata.json', metadata)]:
+        with (output_dir / filename).open('w', encoding='utf-8') as f:
+            json.dump(data, f, ensure_ascii=False, allow_nan=False, separators=(',', ':'))
+    (output_dir / 'flight_trips.json.gz').write_bytes(gzip.compress(
+        (output_dir / 'flight_trips.json').read_bytes(), compresslevel=6, mtime=0
+    ))
+    save_hourly_counts(df, output_dir)
+    save_airport_areas(airports, output_dir)
+    print(json.dumps({key: metadata[key] for key in ['input_rows', 'invalid_rows_removed', 'duplicate_rows_removed', 'stale_rows_removed', 'output_observations', 'distinct_regional_aircraft', 'segment_count', 'animation_points']}, indent=2))
+    return trips, metadata
+
 
 def main():
-    OUT.mkdir(exist_ok=True)
-    labels = {'KSEA': 'Sea-Tac', 'KBFI': 'Boeing Field', 'KPAE': 'Paine Field'}
-    with (DATA/'airports.csv').open(newline='', encoding='utf-8-sig') as f:
-        airports = [{'id': r['ident'], 'name': labels[r['ident']], 'fullName': r['name'], 'lat': float(r['latitude_deg']), 'lon': float(r['longitude_deg']), 'elevation': float(r['elevation_ft']), 'color': COLORS[r['ident']]} for r in csv.DictReader(f) if r['ident'] in labels]
-    airports.sort(key=lambda a: ['KSEA','KBFI','KPAE'].index(a['id']))
-    # A set lets me count an aircraft once per hour instead of counting every report.
-    counts = defaultdict(set)
-    trips = []
-    aircraft_types = Counter()
-    totals = Counter()
-    unique_aircraft = set()
-    def add_segment(points, aircraft, callsign):
-        if len(points)<2 or points[-1][0]<=points[0][0]: return
-        # I keep the first and last point and sample the middle about every five seconds.
-        sampled = [points[0]]
-        for i, p in enumerate(points[1:-1], 1):
-            if p[0]-sampled[-1][0]>=SAMPLE or points[i+1][0]-p[0]>GAP-SAMPLE: sampled.append(p)
-        sampled.append(points[-1])
-        trips.append({'id': len(trips), 'aircraftId': aircraft['icao'], 'registration': aircraft.get('r') or '', 'type': aircraft.get('t') or 'Unknown', 'callsign': callsign, 'area': points[0][6], 'path': [[p[2],p[1]] for p in sampled], 'timestamps': [round(p[0]-ORIGIN,2) for p in sampled], 'altitudes': [p[3] for p in sampled], 'speeds': [p[4] for p in sampled], 'headings': [p[5] for p in sampled]})
-    for day in ['2026-11-12','2026-11-13']:
-        with gzip.open(DATA/'seattle_subset'/f'seattle_traces_{day}.jsonl.gz','rt') as f:
-            for line in f:
-                aircraft=json.loads(line)
-                typ=aircraft.get('t') or 'Unknown'
-                hexid=aircraft['icao']
-                current=[]; previous=None; callsign=''; observed=False
-                for p in aircraft['trace']:
-                    t=aircraft['timestamp']+p[0]
-                    if not ORIGIN<=t<END: continue
-                    lat,lon=p[1:3]
-                    if not (isinstance(lat,(int,float)) and isinstance(lon,(int,float)) and math.isfinite(lat) and math.isfinite(lon)):continue
-                    if int(p[6] or 0)&1:
-                        totals['stale_points_removed']+=1
-                        continue
-                    if isinstance(p[8],dict) and p[8].get('flight'):callsign=p[8]['flight'].strip()
-                    near=[]
-                    for a in airports:
-                        if abs(lat-a['lat'])<0.046 and abs(lon-a['lon'])<0.071:
-                            d=distance(lat,lon,a)
-                            if d<=RADIUS:near.append((d,a['id']))
-                    area=min(near)[1] if near else 'REGION'
-                    hour=int((t-ORIGIN)//3600)
-                    alt=p[3] if isinstance(p[3],(int,float)) and math.isfinite(p[3]) else None
-                    speed=round(p[4],1) if isinstance(p[4],(int,float)) and math.isfinite(p[4]) else None
-                    heading=round(p[5],1) if isinstance(p[5],(int,float)) and math.isfinite(p[5]) else 0
-                    point=(t,round(lat,6),round(lon,6),alt,speed,heading,area)
-                    if previous and t<=previous[0]:
-                        totals['duplicate_or_out_of_order_points_removed']+=1
-                        continue
-                    for key in [('ALL','ALL'),('ALL',typ)]+([(area,'ALL'),(area,typ)] if area!='REGION' else []):
-                        counts[(hour,*key)].add(hexid)
-                    # I start a new path when there is a long gap, a new area, or a new flight leg.
-                    if previous and (t-previous[0]>GAP or area!=previous[6] or int(p[6] or 0)&2):
-                        add_segment(current,aircraft,callsign)
-                        current=[]
-                    current.append(point)
-                    previous=point
-                    totals['valid_observations']+=1
-                    observed=True
-                add_segment(current,aircraft,callsign)
-                if observed:
-                    unique_aircraft.add(hexid)
-                    aircraft_types[typ]+=1
-        print('Prepared '+day,flush=True)
-    # I save the path and timestamp arrays in the format used by my Lab 5 map.
-    payload=json.dumps(trips,separators=(',',':')).encode()
-    (OUT/'flight_trips.json').write_bytes(payload)
-    (OUT/'flight_trips.json.gz').write_bytes(gzip.compress(payload,compresslevel=6,mtime=0))
-    with (OUT/'hourly_airport_counts.csv').open('w',newline='') as f:
-        w=csv.writer(f,lineterminator='\n');w.writerow(['hour_index','airport','aircraft_type','distinct_aircraft'])
-        for (hour,airport,typ), ids in sorted(counts.items()):w.writerow([hour,airport,typ,len(ids)])
-    features=[]
-    for a in airports:
-        ring=[]
-        for step in range(73):
-            angle=2*math.pi*step/72
-            lat=a['lat']+math.degrees(RADIUS/6371008.8)*math.cos(angle)
-            lon=a['lon']+math.degrees(RADIUS/(6371008.8*math.cos(math.radians(a['lat']))))*math.sin(angle)
-            ring.append([lon,lat])
-        features.append({'type':'Feature','properties':{'id':a['id'],'name':a['name'],'color':'#%02x%02x%02x'%tuple(a['color'])},'geometry':{'type':'Polygon','coordinates':[ring]}})
-    (OUT/'airport_areas.geojson').write_text(json.dumps({'type':'FeatureCollection','features':features},separators=(',',':')))
-    meta={'time_origin_utc':'2026-11-12T00:00:00Z','end_time_utc':'2026-11-14T00:00:00Z','duration_seconds':172800,'display_timezone':'America/Los_Angeles','start_time_local':'November 11, 2026, 4:00 p.m. PST','end_time_local':'November 13, 2026, 4:00 p.m. PST','airports':airports,'airport_radius_m':RADIUS,'sampling_interval_seconds':SAMPLE,'maximum_gap_seconds':GAP,'distinct_regional_aircraft':len(unique_aircraft),'segment_count':len(trips),'animation_points':sum(len(t['path']) for t in trips),'types':sorted(aircraft_types),'observation_statistics':dict(totals),'counting_method':'Unique aircraft identifiers per UTC hour from valid source observations. Assign overlapping 5 km airport areas to the nearest airport. ALL deduplicates aircraft across the complete region. Counts include ground observations and possible overflights, not airport operations. Chart counts use observations before animation sampling.','source_links':{'flight_data':'https://www.adsb.lol/docs/open-data/historical','airports':'https://ourairports.com/data/'}}
-    (OUT/'flight_trips_metadata.json').write_text(json.dumps(meta,indent=2))
-    assert trips and all(len(t['path'])==len(t['timestamps'])==len(t['altitudes'])==len(t['speeds'])==len(t['headings']) for t in trips)
-    assert all(all(0<b-a<=GAP for a,b in zip(t['timestamps'],t['timestamps'][1:])) for t in trips)
-    print(json.dumps({k:meta[k] for k in ['distinct_regional_aircraft','segment_count','animation_points','observation_statistics']},indent=2))
-    print('Animation JSON: '+str((OUT/'flight_trips.json').stat().st_size)+' bytes')
-if __name__=='__main__':main()
+    json_paths = [DATA / 'seattle_subset' / f'seattle_traces_{day}.jsonl.gz'
+                  for day in ['2026-11-12', '2026-11-13']]
+    convert_flight_json(json_paths, DATA / 'airports.csv', OUT)
+
+
+if __name__ == '__main__':
+    main()

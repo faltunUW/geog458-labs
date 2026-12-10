@@ -26,7 +26,9 @@ I downloaded the November 12 and 13, 2026 UTC aircraft archives and kept the Sea
 
 ## Preparation
 
-I remove stale reports and duplicate or out-of-order timestamps. I split paths at gaps longer than 120 seconds, detected flight-leg changes, and airport-area changes. For the animation, I keep the first and last position and sample the middle about every five seconds. Aircraft positions between those samples are interpolated during playback.
+I adapted the pandas conversion workflow from the Lab 5 AccessAIS CSV converter. I validate aircraft identifiers, timestamps, and coordinates, remove stale reports, keep the last duplicate aircraft/time record, and sort observations chronologically. Like Lab 5, I use a shared UTC reference, aligned path and timestamp arrays, and latest valid static attributes. The aircraft model uses the latest valid model for that aircraft across the two input files.
+
+The aircraft JSON reader, airport-area assignment, path splitting, sampling, and hourly counts are additions for this project. I split paths at gaps longer than 120 seconds, detected flight-leg changes, and airport-area changes. Continuous paths can span midnight between the two source files. I keep the first and last position and sample the middle about every five seconds. Aircraft positions between samples are interpolated during playback.
 
 The chart uses valid observations before this sampling. I count distinct aircraft per UTC hour and assign overlapping 5 km areas to the nearest airport. The regional count deduplicates aircraft across the whole study area. These counts describe observed presence, including ground activity and possible overflights, rather than official airport operations.
 
