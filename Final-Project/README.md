@@ -16,7 +16,7 @@ From the Final-Project folder, run:
 python3 -m http.server 8787 --bind 127.0.0.1
 ```
 
-Then open [the local map](http://127.0.0.1:8787/). The server needs to stay running while the map is open. Opening index.html directly will not load the data correctly. Internet access is needed for Mapbox and the map/chart libraries. I reused my public Mapbox token from Lab 5.
+Then open [the local map](http://127.0.0.1:8787/Farukaltun_finalproject.html). The server needs to stay running while the map is open. Opening Farukaltun_finalproject.html directly will not load the data correctly. Internet access is needed for Mapbox and the map/chart libraries. I reused my public Mapbox token from Lab 5.
 
 - Press Play, move the time slider, or change the playback speed to explore the recorded flights.
 - Choose an airport area and aircraft model, or hover over an aircraft for its reported details.
@@ -36,12 +36,12 @@ I use 5 km airport areas. The hourly chart counts each observed aircraft once pe
 
 | File | What it does |
 | --- | --- |
-| index.html | Contains the page layout, CSS styles, and browser JavaScript together, like Labs 5 and 6. It loads the data and connects Mapbox, deck.gl, controls, and D3 charts. |
+| Farukaltun_finalproject.html | Contains the page layout, CSS styles, and browser JavaScript together, like Labs 5 and 6. It loads the data and connects Mapbox, deck.gl, controls, and D3 charts. |
 | prepare_data.py | Cleans the Seattle source observations and creates the animation paths and hourly counts. |
 | Data/processed | Contains the files loaded by the website. |
 | Data/seattle_subset | Contains the regional source inputs used by the preparation script. |
 
-In the script block in index.html, applyFilters updates the map and chart together, renderFrame draws the aircraft and trails, and updateComparison gives both airport charts the same scale. These follow the map and chart patterns I worked with in Labs 5 and 6.
+In the script block in Farukaltun_finalproject.html, applyFilters updates the map and chart together, renderFrame draws the aircraft and trails, and updateComparison gives both airport charts the same scale. These follow the map and chart patterns I worked with in Labs 5 and 6.
 
 To rebuild the prepared data from the included regional inputs, run:
 

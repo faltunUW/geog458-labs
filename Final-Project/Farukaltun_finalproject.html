@@ -359,7 +359,7 @@ function setupMap(areas) {
   map.addControl(new mapboxgl.NavigationControl({showCompass:true}),'top-right');
   overlay=new deck.MapboxOverlay({layers:[],getTooltip:({object})=>object?{text:[object.callsign||object.registration||object.aircraftId,object.type+' · '+(object.registration||object.aircraftId),object.altitude===null?'Altitude not reported':Math.round(object.altitude).toLocaleString()+' ft',object.speed===null?'Speed not reported':object.speed+' knots',dateFormat.format(localDate(state.time))].join('\n'),style:{backgroundColor:'#f7fbff',color:'#172b3e',padding:'11px 14px'}}:null});
   map.addControl(overlay);
-  map.on('error',event=>{if(event.error?.status===401||event.error?.status===403)mapError('Mapbox could not authorize this map. Check the course Mapbox token in index.html.');else if(!state.mapReady)mapError('The map could not load. Check your internet connection and Mapbox token. The playback controls and charts can still be explored.');});
+  map.on('error',event=>{if(event.error?.status===401||event.error?.status===403)mapError('Mapbox could not authorize this map. Check the course Mapbox token in Farukaltun_finalproject.html.');else if(!state.mapReady)mapError('The map could not load. Check your internet connection and Mapbox token. The playback controls and charts can still be explored.');});
   map.on('load',()=>{
     state.mapReady=true;$('map-error').hidden=true;
     map.addSource('airport-areas',{type:'geojson',data:areas});
