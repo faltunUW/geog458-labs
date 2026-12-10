@@ -55,4 +55,4 @@ The preparation script uses pandas, like the Lab 5 notebook. If it is not instal
 
 ## AI disclosure
 
-I adapted the Lab 5 data converter and built on the map and chart code from Labs 5 and 6 with help from ChatGPT 6.1Sol. ChatGPT also helped with flight-specific additions, debugging, testing, and documentation. The flight project idea, study area, dates, datasets, and design choices came from me.
+I used code from Labs 5 and 6 as a starting point for the data converter, map, and charts. ChatGPT 6.1Sol helped me adapt and write the code, debug it, test it, and prepare the documentation. The flight project idea, study area, dates, datasets, and design choices came from me.
