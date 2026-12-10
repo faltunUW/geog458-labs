@@ -1,0 +1,322 @@
+{
+  "method": {
+    "date_convention": "UTC days, 2026-11-12T00:00:00Z through 2026-11-14T00:00:00Z exclusive",
+    "local_time_range": "2026-11-11 16:00 PST through 2026-11-13 16:00 PST exclusive",
+    "regional_bbox": {
+      "west": -122.75,
+      "south": 47.2,
+      "east": -121.9,
+      "north": 48.15
+    },
+    "airport_check_radius_m": 5000,
+    "radius_rule": "Each airport checked independently; overlapping observations may appear in both airports. These are coverage checks, not airport operations totals.",
+    "airborne_check": "Numeric altitude greater than airport elevation plus 100 feet; not a verified takeoff/landing classifier.",
+    "low_altitude_check": "Airborne and no more than 5000 feet above airport elevation.",
+    "animation_continuity_check": "At least two airborne positions in the airport radius separated by more than 0 and no more than 120 seconds.",
+    "stale_positions": "Points with readsb stale bit set excluded from airport counts. Raw archives retained unchanged."
+  },
+  "days": [
+    {
+      "date_utc": "2026-11-12",
+      "processing_seconds": 207.9,
+      "archive_counts": {
+        "trace_files_examined": 73533,
+        "unreadable_trace_files": 0,
+        "regional_aircraft": 1237,
+        "regional_observations": 856530,
+        "stale_points_excluded_from_airport_check": 10126,
+        "invalid_points": 0
+      },
+      "regional_subset_file": "seattle_subset/seattle_traces_2026-11-12.jsonl.gz",
+      "regional_subset_bytes": 18949789,
+      "airports": [
+        {
+          "icao": "KBFI",
+          "name": "King County International Airport - Boeing Field",
+          "latitude": 47.527042,
+          "longitude": -122.29995,
+          "elevation_ft": 21.0,
+          "radius_m": 5000,
+          "valid_observations": 40105,
+          "distinct_aircraft": 583,
+          "airborne_observations": 32924,
+          "distinct_airborne_aircraft": 583,
+          "low_altitude_airborne_observations": 32635,
+          "aircraft_with_at_least_two_airborne_points_within_120_seconds": 573,
+          "hours_with_observations": 24,
+          "hours_with_airborne_observations": 24,
+          "first_observation_utc": "2026-11-12T00:00:00.480000+00:00",
+          "last_observation_utc": "2026-11-12T23:59:58.690000+00:00",
+          "median_continuous_airborne_interval_seconds": 1.1600000858306885,
+          "example_airborne_tracks": [
+            {
+              "aircraft_id": "a7d1b9",
+              "registration": "N6025E",
+              "aircraft_type": "C82S",
+              "airborne_points_in_radius": 159,
+              "first_utc": "2026-11-12T00:01:01.690000+00:00",
+              "last_utc": "2026-11-12T01:49:34.860000+00:00"
+            },
+            {
+              "aircraft_id": "a16db9",
+              "registration": "N191UW",
+              "aircraft_type": "A321",
+              "airborne_points_in_radius": 24,
+              "first_utc": "2026-11-12T03:54:22.480000+00:00",
+              "last_utc": "2026-11-12T03:56:30.890000+00:00"
+            },
+            {
+              "aircraft_id": "a3d7e4",
+              "registration": "N347FZ",
+              "aircraft_type": "CL35",
+              "airborne_points_in_radius": 149,
+              "first_utc": "2026-11-12T18:01:38.140000+00:00",
+              "last_utc": "2026-11-12T19:52:48.780000+00:00"
+            }
+          ]
+        },
+        {
+          "icao": "KPAE",
+          "name": "Seattle Paine Field International Airport",
+          "latitude": 47.9063,
+          "longitude": -122.281998,
+          "elevation_ft": 606.0,
+          "radius_m": 5000,
+          "valid_observations": 35472,
+          "distinct_aircraft": 280,
+          "airborne_observations": 33237,
+          "distinct_airborne_aircraft": 279,
+          "low_altitude_airborne_observations": 32098,
+          "aircraft_with_at_least_two_airborne_points_within_120_seconds": 270,
+          "hours_with_observations": 23,
+          "hours_with_airborne_observations": 23,
+          "first_observation_utc": "2026-11-12T00:00:00.540000+00:00",
+          "last_observation_utc": "2026-11-12T23:59:59.830000+00:00",
+          "median_continuous_airborne_interval_seconds": 1.8299999237060547,
+          "example_airborne_tracks": [
+            {
+              "aircraft_id": "a1f8e4",
+              "registration": "N226SJ",
+              "aircraft_type": "GLEX",
+              "airborne_points_in_radius": 53,
+              "first_utc": "2026-11-12T02:00:04.750000+00:00",
+              "last_utc": "2026-11-12T02:00:56.800000+00:00"
+            },
+            {
+              "aircraft_id": "a52b8c",
+              "registration": "N432LF",
+              "aircraft_type": "B429",
+              "airborne_points_in_radius": 104,
+              "first_utc": "2026-11-12T03:19:15.140000+00:00",
+              "last_utc": "2026-11-12T10:31:13.460000+00:00"
+            },
+            {
+              "aircraft_id": "a1958c",
+              "registration": "N20080",
+              "aircraft_type": null,
+              "airborne_points_in_radius": 73,
+              "first_utc": "2026-11-12T00:44:27.590000+00:00",
+              "last_utc": "2026-11-12T00:45:05.780000+00:00"
+            }
+          ]
+        },
+        {
+          "icao": "KSEA",
+          "name": "Seattle\u2013Tacoma International Airport",
+          "latitude": 47.447943,
+          "longitude": -122.310276,
+          "elevation_ft": 433.0,
+          "radius_m": 5000,
+          "valid_observations": 302511,
+          "distinct_aircraft": 553,
+          "airborne_observations": 68967,
+          "distinct_airborne_aircraft": 551,
+          "low_altitude_airborne_observations": 68411,
+          "aircraft_with_at_least_two_airborne_points_within_120_seconds": 548,
+          "hours_with_observations": 24,
+          "hours_with_airborne_observations": 24,
+          "first_observation_utc": "2026-11-12T00:00:00.050000+00:00",
+          "last_observation_utc": "2026-11-12T23:59:59.980000+00:00",
+          "median_continuous_airborne_interval_seconds": 0.6500000953674316,
+          "example_airborne_tracks": [
+            {
+              "aircraft_id": "a7d1b9",
+              "registration": "N6025E",
+              "aircraft_type": "C82S",
+              "airborne_points_in_radius": 8,
+              "first_utc": "2026-11-12T00:03:46.190000+00:00",
+              "last_utc": "2026-11-12T00:04:39.540000+00:00"
+            },
+            {
+              "aircraft_id": "a16db9",
+              "registration": "N191UW",
+              "aircraft_type": "A321",
+              "airborne_points_in_radius": 98,
+              "first_utc": "2026-11-12T03:56:21.450000+00:00",
+              "last_utc": "2026-11-12T06:01:26.480000+00:00"
+            },
+            {
+              "aircraft_id": "a606e4",
+              "registration": "N488FX",
+              "aircraft_type": null,
+              "airborne_points_in_radius": 13,
+              "first_utc": "2026-11-12T03:42:32.960000+00:00",
+              "last_utc": "2026-11-12T03:43:25.360000+00:00"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date_utc": "2026-11-13",
+      "processing_seconds": 240.5,
+      "archive_counts": {
+        "trace_files_examined": 69327,
+        "unreadable_trace_files": 0,
+        "regional_aircraft": 987,
+        "regional_observations": 644878,
+        "stale_points_excluded_from_airport_check": 8656,
+        "invalid_points": 0
+      },
+      "regional_subset_file": "seattle_subset/seattle_traces_2026-11-13.jsonl.gz",
+      "regional_subset_bytes": 13915101,
+      "airports": [
+        {
+          "icao": "KBFI",
+          "name": "King County International Airport - Boeing Field",
+          "latitude": 47.527042,
+          "longitude": -122.29995,
+          "elevation_ft": 21.0,
+          "radius_m": 5000,
+          "valid_observations": 34234,
+          "distinct_aircraft": 554,
+          "airborne_observations": 27424,
+          "distinct_airborne_aircraft": 554,
+          "low_altitude_airborne_observations": 27216,
+          "aircraft_with_at_least_two_airborne_points_within_120_seconds": 545,
+          "hours_with_observations": 24,
+          "hours_with_airborne_observations": 24,
+          "first_observation_utc": "2026-11-13T00:00:02.330000+00:00",
+          "last_observation_utc": "2026-11-13T23:58:59.520000+00:00",
+          "median_continuous_airborne_interval_seconds": 1.940000057220459,
+          "example_airborne_tracks": [
+            {
+              "aircraft_id": "a43416",
+              "registration": null,
+              "aircraft_type": null,
+              "airborne_points_in_radius": 78,
+              "first_utc": "2026-11-13T00:39:59.360000+00:00",
+              "last_utc": "2026-11-13T00:41:01.570000+00:00"
+            },
+            {
+              "aircraft_id": "addf61",
+              "registration": "N993SJ",
+              "aircraft_type": "FA7X",
+              "airborne_points_in_radius": 61,
+              "first_utc": "2026-11-13T20:10:59.180000+00:00",
+              "last_utc": "2026-11-13T20:12:02.150000+00:00"
+            },
+            {
+              "aircraft_id": "acc1eb",
+              "registration": "N921AK",
+              "aircraft_type": "B39M",
+              "airborne_points_in_radius": 34,
+              "first_utc": "2026-11-13T15:26:46.990000+00:00",
+              "last_utc": "2026-11-13T15:28:40.150000+00:00"
+            }
+          ]
+        },
+        {
+          "icao": "KPAE",
+          "name": "Seattle Paine Field International Airport",
+          "latitude": 47.9063,
+          "longitude": -122.281998,
+          "elevation_ft": 606.0,
+          "radius_m": 5000,
+          "valid_observations": 19525,
+          "distinct_aircraft": 215,
+          "airborne_observations": 18052,
+          "distinct_airborne_aircraft": 215,
+          "low_altitude_airborne_observations": 17375,
+          "aircraft_with_at_least_two_airborne_points_within_120_seconds": 209,
+          "hours_with_observations": 23,
+          "hours_with_airborne_observations": 23,
+          "first_observation_utc": "2026-11-13T00:00:00.180000+00:00",
+          "last_observation_utc": "2026-11-13T23:55:24.680000+00:00",
+          "median_continuous_airborne_interval_seconds": 1.369999885559082,
+          "example_airborne_tracks": [
+            {
+              "aircraft_id": "3c4a16",
+              "registration": null,
+              "aircraft_type": null,
+              "airborne_points_in_radius": 97,
+              "first_utc": "2026-11-13T20:38:03.530000+00:00",
+              "last_utc": "2026-11-13T20:39:03.250000+00:00"
+            },
+            {
+              "aircraft_id": "a43abe",
+              "registration": "N3716T",
+              "aircraft_type": "P28R",
+              "airborne_points_in_radius": 69,
+              "first_utc": "2026-11-13T00:27:21.470000+00:00",
+              "last_utc": "2026-11-13T02:55:57.870000+00:00"
+            },
+            {
+              "aircraft_id": "a6f5be",
+              "registration": "N548BA",
+              "aircraft_type": null,
+              "airborne_points_in_radius": 96,
+              "first_utc": "2026-11-13T01:18:22.290000+00:00",
+              "last_utc": "2026-11-13T01:19:16.710000+00:00"
+            }
+          ]
+        },
+        {
+          "icao": "KSEA",
+          "name": "Seattle\u2013Tacoma International Airport",
+          "latitude": 47.447943,
+          "longitude": -122.310276,
+          "elevation_ft": 433.0,
+          "radius_m": 5000,
+          "valid_observations": 277523,
+          "distinct_aircraft": 525,
+          "airborne_observations": 83185,
+          "distinct_airborne_aircraft": 524,
+          "low_altitude_airborne_observations": 82656,
+          "aircraft_with_at_least_two_airborne_points_within_120_seconds": 523,
+          "hours_with_observations": 24,
+          "hours_with_airborne_observations": 24,
+          "first_observation_utc": "2026-11-13T00:00:00.060000+00:00",
+          "last_observation_utc": "2026-11-13T23:59:59.850000+00:00",
+          "median_continuous_airborne_interval_seconds": 0.5899999141693115,
+          "example_airborne_tracks": [
+            {
+              "aircraft_id": "acc1eb",
+              "registration": "N921AK",
+              "aircraft_type": "B39M",
+              "airborne_points_in_radius": 159,
+              "first_utc": "2026-11-13T15:28:29.530000+00:00",
+              "last_utc": "2026-11-13T17:52:31.900000+00:00"
+            },
+            {
+              "aircraft_id": "a486be",
+              "registration": "N391CM",
+              "aircraft_type": "B763",
+              "airborne_points_in_radius": 164,
+              "first_utc": "2026-11-13T03:06:12.360000+00:00",
+              "last_utc": "2026-11-13T05:54:10.640000+00:00"
+            },
+            {
+              "aircraft_id": "a95fbe",
+              "registration": "N703AL",
+              "aircraft_type": "B39M",
+              "airborne_points_in_radius": 11,
+              "first_utc": "2026-11-13T15:10:36.410000+00:00",
+              "last_utc": "2026-11-13T15:11:34.480000+00:00"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

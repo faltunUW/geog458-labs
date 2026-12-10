@@ -1,0 +1,4 @@
+id,ident,type,name,latitude_deg,longitude_deg,elevation_ft,continent,iso_country,iso_region,municipality,scheduled_service,icao_code,iata_code,gps_code,local_code,home_link,wikipedia_link,keywords
+3401,KBFI,medium_airport,King County International Airport - Boeing Field,47.527042,-122.29995,21,NA,US,US-WA,Seattle,yes,KBFI,BFI,KBFI,BFI,https://kingcounty.gov/airport,https://en.wikipedia.org/wiki/Boeing_Field,Boeing Field
+3763,KPAE,medium_airport,Seattle Paine Field International Airport,47.9063,-122.281998,606,NA,US,US-WA,Everett,yes,KPAE,PAE,KPAE,PAE,https://painefield.com,https://en.wikipedia.org/wiki/Paine_Field,"Snohomish County, Snohomish County Airport, Paine Field"
+3875,KSEA,large_airport,Seattle–Tacoma International Airport,47.447943,-122.310276,433,NA,US,US-WA,Seattle,yes,KSEA,SEA,KSEA,SEA,https://www.portseattle.org/sea-tac,https://en.wikipedia.org/wiki/Seattle%E2%80%93Tacoma_International_Airport,"Sea-Tac Airport, SeaTac Airport"
