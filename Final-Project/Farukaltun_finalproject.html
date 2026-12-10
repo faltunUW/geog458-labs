@@ -93,16 +93,19 @@ summary { cursor: pointer; color: #edf4fa; font-size: 14px; font-weight: 600; }
 .mapboxgl-ctrl-group { border-radius: 6px !important; overflow: hidden; }
 .mapboxgl-popup-content { color: #1e344b; font: 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; border-radius: 6px; padding: 11px; }
 #deckgl-tooltip { font: 13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important; border-radius: 7px !important; box-shadow: 0 5px 20px #0004; max-width: 260px; white-space: pre-line; }
-dialog { width: min(980px,calc(100% - 32px)); max-height: 90dvh; padding: 25px; overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid #57728a; border-radius: 11px; box-shadow: 0 20px 75px #0005; }
+dialog { width: min(1100px,calc(100% - 32px)); max-height: 90dvh; padding: 25px; overflow-y: auto; color: var(--text); background: var(--panel); border: 1px solid #57728a; border-radius: 11px; box-shadow: 0 20px 75px #0005; }
 dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
 .dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
 .dialog-header h2 { font-size: 24px; }
 #comparison-note, #comparison-status { color: var(--muted); font-size: 13px; margin-top: 14px; }
+.comparison-toolbar { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.comparison-toolbar time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .comparison-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 20px; }
 .comparison-grid section { padding: 17px; background: #1e3348; border: 1px solid #425c74; border-radius: 8px; min-width: 0; }
 .comparison-grid label { margin-top: 0; }
+.comparison-map { height: 210px; margin-top: 14px; outline: 1px solid #425c74; border-radius: 5px; overflow: hidden; }
 .comparison-grid .chart { margin-top: 15px; }
-.comparison-grid .chart svg { height: 200px; }
+.comparison-grid .chart svg { height: 170px; }
 @media (max-width: 1000px) and (min-width: 721px) {
   .sidebar { width: 325px; left: 12px; top: 12px; }
   .panel-header { padding: 15px; }
@@ -120,7 +123,7 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
   dialog { padding: 19px; }
   .dialog-header h2 { font-size: 20px; }
   .comparison-grid { grid-template-columns: 1fr; gap: 13px; }
-  .comparison-grid .chart svg { height: 180px; }
+  .comparison-grid .chart svg { height: 170px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
   </style>
@@ -186,8 +189,22 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
   </aside>
   <dialog id="comparison-dialog" aria-labelledby="comparison-title">
     <div class="dialog-header"><div><p class="eyebrow dark">LOOK A LITTLE CLOSER</p><h2 id="comparison-title">Compare airport tracks</h2></div><button id="close-comparison" class="secondary">Close</button></div>
-    <p id="comparison-note">Distinct aircraft per hour on the regional tracks associated with each airport. Both charts share the same axes and aircraft-model filter.</p>
-    <div class="comparison-grid"><section><label for="compare-left">First airport</label><select id="compare-left"><option value="KSEA">Sea-Tac</option><option value="KBFI">Boeing Field</option><option value="KPAE">Paine Field</option></select><div id="comparison-left" class="chart"></div></section><section><label for="compare-right">Second airport</label><select id="compare-right"><option value="KSEA">Sea-Tac</option><option value="KBFI">Boeing Field</option><option value="KPAE" selected>Paine Field</option></select><div id="comparison-right" class="chart"></div></section></div>
+    <p id="comparison-note">The airport maps use the same zoom, playback time, and aircraft-model filter. Charts show distinct aircraft per hour on each airport's associated regional tracks. Select a chart hour to change the time.</p>
+    <div class="comparison-toolbar"><button id="comparison-play" class="secondary" aria-pressed="false">Play</button><time id="comparison-time"></time></div>
+    <div class="comparison-grid">
+      <section>
+        <label for="compare-left">First airport</label>
+        <select id="compare-left"><option value="KSEA">Sea-Tac</option><option value="KBFI">Boeing Field</option><option value="KPAE">Paine Field</option></select>
+        <div id="comparison-map-left" class="comparison-map" role="region" aria-label="First airport detail map"></div>
+        <div id="comparison-left" class="chart"></div>
+      </section>
+      <section>
+        <label for="compare-right">Second airport</label>
+        <select id="compare-right"><option value="KSEA">Sea-Tac</option><option value="KBFI">Boeing Field</option><option value="KPAE" selected>Paine Field</option></select>
+        <div id="comparison-map-right" class="comparison-map" role="region" aria-label="Second airport detail map"></div>
+        <div id="comparison-right" class="chart"></div>
+      </section>
+    </div>
     <p id="comparison-status" role="status"></p>
   </dialog>
   <script>
@@ -201,9 +218,10 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angel
 const hourFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', month:'short', day:'numeric', hour:'numeric', timeZoneName:'short'});
 const shortFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', month:'short', day:'numeric', hour:'numeric'});
 let trips, metadata, map, overlay, chartView, timeOrigin, regionBounds;
+const comparisonMaps = [];
+let comparisonCharts = [];
 const getPath = d => d.path;
 const getTimestamps = d => d.timestamps;
-const tripColor = d => AREA_COLORS[state.airport==='ALL'?d.area:state.airport];
 
 async function jsonFile(path) {
   const response = await fetch(path);
@@ -230,8 +248,10 @@ function mapError(message) { element('map-error').hidden=false; element('map-err
 function setPlaying(playing) {
   state.playing=playing;
   state.lastFrame=null;
-  element('play-stop').innerHTML=playing ? '<span aria-hidden="true">Ⅱ</span> Pause' : '<span aria-hidden="true">▶</span> Play';
-  element('play-stop').setAttribute('aria-pressed',String(playing));
+  for(const id of ['play-stop','comparison-play']) {
+    element(id).innerHTML=playing ? '<span aria-hidden="true">Ⅱ</span> Pause' : '<span aria-hidden="true">▶</span> Play';
+    element(id).setAttribute('aria-pressed',String(playing));
+  }
 }
 function seek(seconds) {
   state.time=Math.max(0,Math.min(metadata.duration_seconds-1,seconds));
@@ -242,7 +262,7 @@ function seek(seconds) {
 // I use the D3 chart approach from Lab 6 for the hourly counts.
 function makeChart(container, values, color, sharedMaximum) {
   const node=element(container);
-  const width=Math.max(260,node.clientWidth || 320), height=node.id==='hourly-chart'?145:200;
+  const width=Math.max(260,node.clientWidth || 320), height=node.id==='hourly-chart'?145:170;
   const margin={top:12,right:12,bottom:29,left:36};
   const w=width-margin.left-margin.right, h=height-margin.top-margin.bottom;
   d3.select(node).selectAll('*').remove();
@@ -275,12 +295,35 @@ function updateTimeUI(activeCount) {
   const date=localDate(state.time), hour=selectedHour();
   element('time-display').dateTime=date.toISOString();
   element('time-display').textContent=dateFormat.format(date);
+  element('comparison-time').dateTime=date.toISOString();
+  element('comparison-time').textContent=dateFormat.format(date);
   element('time-slider').value=String(Math.floor(state.time));
   element('time-slider').setAttribute('aria-valuetext',dateFormat.format(date));
   element('hour-count').textContent=seriesFor(state.airport)[hour].toLocaleString();
   element('selected-hour').textContent=hourFormat.format(localDate(hour*3600))+' · '+(state.type==='ALL'?'all aircraft models':state.type);
   if(activeCount!==undefined) element('active-count').textContent=activeCount.toLocaleString();
-  if(chartView) chartView.cursor.attr('x1',chartView.x(Math.min(47,state.time/3600))).attr('x2',chartView.x(Math.min(47,state.time/3600)));
+  for(const chart of [chartView,...comparisonCharts]) {
+    if(chart) chart.cursor.attr('x1',chart.x(Math.min(47,state.time/3600))).attr('x2',chart.x(Math.min(47,state.time/3600)));
+  }
+}
+// I create these maps when I first open the comparison, then reuse them.
+function setupComparisonMaps() {
+  for(const id of ['comparison-map-left','comparison-map-right']) {
+    const existing=comparisonMaps.find(view=>view.id===id);
+    if(existing) {
+      existing.map.resize();
+      continue;
+    }
+    const view={id, airport:null, filtered:[], ready:false};
+    view.map=new mapboxgl.Map({container:id, style:'mapbox://styles/mapbox/dark-v11', center:[-122.3,47.6], zoom:10.5, projection:'mercator', interactive:false});
+    view.overlay=new deck.MapboxOverlay({layers:[]});
+    view.map.addControl(view.overlay);
+    view.map.on('load',()=>{
+      view.ready=true;
+      renderComparisonMaps();
+    });
+    comparisonMaps.push(view);
+  }
 }
 // I give both airport charts the same scale, like my county comparison in Lab 6.
 function updateComparison() {
@@ -293,8 +336,23 @@ function updateComparison() {
     option.disabled=option.value===left.value;
   }
   const areas=[left.value,right.value], series=areas.map(a=>seriesFor(a)), maximum=Math.max(...series.flat(),1);
-  areas.forEach((area,i)=>makeChart(i?'comparison-right':'comparison-left',series[i],rgb(area),maximum));
+  setupComparisonMaps();
+  comparisonCharts=areas.map((area,i)=>makeChart(i?'comparison-right':'comparison-left',series[i],rgb(area),maximum));
+  areas.forEach((area,i)=>{
+    const view=comparisonMaps[i];
+    view.filtered=trips.filter(trip=>trip.airports.includes(area)&&(state.type==='ALL'||trip.type===state.type));
+    if(view.airport!==area) {
+      const airport=metadata.airports.find(a=>a.id===area);
+      view.map.jumpTo({center:[airport.lon,airport.lat],zoom:10.5});
+      if(view.marker) view.marker.remove();
+      view.marker=new mapboxgl.Marker({color:rgb(area),scale:.65}).setLngLat([airport.lon,airport.lat]).addTo(view.map);
+      view.airport=area;
+      element(view.id).setAttribute('aria-label',airport.name+' detail map');
+    }
+  });
   element('comparison-status').textContent=airportName(left.value)+' and '+airportName(right.value)+' · '+(state.type==='ALL'?'all aircraft models':state.type)+'. Counts describe observed presence, including possible overflights.';
+  renderComparisonMaps();
+  updateTimeUI();
 }
 // I leave space for the left panel when I fit the map to the airports.
 function mapPadding() {
@@ -350,17 +408,35 @@ function pointAt(segment,t) {
     altitude:segment.altitudes[before], speed:segment.speeds[before]
   };
 }
+function activeAircraft(data) {
+  const active=new Map();
+  for(const segment of data) {
+    const point=pointAt(segment,state.time);
+    if(point) active.set(point.aircraftId,point);
+  }
+  return Array.from(active.values());
+}
+// I use the same aircraft and trail layers for the main map and both detail maps.
+function flightLayers(data,active,area) {
+  return [
+    new deck.TripsLayer({id:'flight-trails',data,getPath,getTimestamps,getColor:d=>AREA_COLORS[area==='ALL'?d.area:area],currentTime:state.time,trailLength:120,widthMinPixels:2,opacity:.75,capRounded:true,jointRounded:true}),
+    new deck.IconLayer({id:'aircraft-positions',data:active,getPosition:d=>d.position,getIcon:()=>({url:'aircraft.svg',width:48,height:48,anchorY:24,mask:true}),getSize:19,getAngle:d=>-d.heading,getColor:d=>AREA_COLORS[area==='ALL'?d.area:area],sizeUnits:'pixels',pickable:true,billboard:true})
+  ];
+}
+function renderComparisonMaps() {
+  if(!element('comparison-dialog').open)return;
+  for(const view of comparisonMaps) {
+    if(view.ready) view.overlay.setProps({layers:flightLayers(view.filtered,activeAircraft(view.filtered),view.airport)});
+  }
+}
 function renderFrame() {
   if(!metadata)return;
-  const active=new Map();
-  for(const segment of state.filtered){const point=pointAt(segment,state.time);if(point)active.set(point.aircraftId,point);}
+  const active=activeAircraft(state.filtered);
   if(overlay&&state.mapReady){
-    overlay.setProps({layers:[
-      new deck.TripsLayer({id:'flight-trails',data:state.filtered,getPath,getTimestamps,getColor:tripColor,currentTime:state.time,trailLength:120,widthMinPixels:2,opacity:.75,capRounded:true,jointRounded:true}),
-      new deck.IconLayer({id:'aircraft-positions',data:Array.from(active.values()),getPosition:d=>d.position,getIcon:()=>({url:'aircraft.svg',width:48,height:48,anchorY:24,mask:true}),getSize:19,getAngle:d=>-d.heading,getColor:d=>AREA_COLORS[state.airport==='ALL'?d.area:state.airport],sizeUnits:'pixels',pickable:true,billboard:true})
-    ]});
+    overlay.setProps({layers:flightLayers(state.filtered,active,state.airport)});
   }
-  updateTimeUI(active.size);
+  renderComparisonMaps();
+  updateTimeUI(active.length);
 }
 // I keep the playback clock in seconds, following the animation from Lab 5.
 function animate(now) {
@@ -411,7 +487,9 @@ async function main() {
     element('time-slider').max=String(metadata.duration_seconds-1);
     element('airport-filter').addEventListener('change',()=>applyFilters());
     element('type-filter').addEventListener('change',()=>applyFilters());
-    element('play-stop').addEventListener('click',()=>{if(state.time>=metadata.duration_seconds-1)seek(0);setPlaying(!state.playing);});
+    for(const id of ['play-stop','comparison-play']) {
+      element(id).addEventListener('click',()=>{if(state.time>=metadata.duration_seconds-1)seek(0);setPlaying(!state.playing);});
+    }
     element('playback-speed').addEventListener('change',event=>state.speed=+event.target.value);
     element('time-slider').addEventListener('input',event=>{setPlaying(false);seek(+event.target.value);});
     element('reset-view').addEventListener('click',()=>{element('airport-filter').value='ALL';element('type-filter').value='ALL';element('playback-speed').value='60';state.speed=60;setPlaying(false);state.time=68400;applyFilters();});

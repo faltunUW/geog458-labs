@@ -21,7 +21,7 @@ Then open [the local map](http://127.0.0.1:8787/Farukaltun_finalproject.html). T
 - Press Play, move the time slider, or change the playback speed to explore the recorded flights.
 - Choose an airport and aircraft model, or hover over an aircraft for its reported details.
 - Select an hour in the chart to move the map to that time.
-- Use Compare airports to view two hourly charts with matching axes.
+- Use Compare airports to view two airport detail maps above hourly charts with matching axes. Both maps use the same zoom and follow the main playback time and aircraft-model filter. Play or pause inside the comparison, or select a chart hour to change the time.
 - Use Hide and Show to manage the left panel, or Reset view to return to the starting view.
 
 ## Dates and datasets
@@ -41,7 +41,7 @@ Airport selections show complete continuous tracks across the Seattle–Everett 
 | Data/processed | Contains the files loaded by the website. |
 | Data/seattle_subset | Contains the regional source inputs used by the preparation script. |
 
-In the script block in Farukaltun_finalproject.html, applyFilters updates the map and chart together, renderFrame draws the aircraft and trails, and updateComparison gives both airport charts the same scale. These follow the map and chart patterns I worked with in Labs 5 and 6.
+In the script block in Farukaltun_finalproject.html, applyFilters updates the map and chart together, renderFrame draws the aircraft and trails, and updateComparison updates the two airport detail maps and gives both charts the same scale. I reuse the same flight layers for all three maps and create the detail maps when the comparison first opens. These follow the map and chart patterns I worked with in Labs 5 and 6.
 
 I adapted the Lab 5 AccessAIS converter's pandas cleaning, keep-last deduplication, chronological sorting, shared UTC time axis, grouped path arrays, static attributes, and JSON writing. I added the aircraft JSON reader, airport-track associations, path splitting, animation sampling, and hourly summaries for this flight project.
 
