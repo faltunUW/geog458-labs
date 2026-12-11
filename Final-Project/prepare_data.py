@@ -16,6 +16,40 @@ STUDY_BOUNDS = [[-122.75, 47.20], [-121.90, 48.15]]
 GAP = 120
 SAMPLE = 5
 COLORS = {'KSEA': [239, 151, 67], 'KBFI': [57, 180, 131], 'KPAE': [171, 135, 238]}
+MODEL_GROUPS = {
+    'Airliners / transport': (
+        'A20N A21N A319 A320 A321 A332 A339 A343 A359 A35K A388 B190 B38M B39M B3XM '
+        'B737 B738 B739 B744 B748 B752 B753 B763 B772 B779 B77L B77W B788 B789 B78X '
+        'BCS1 BCS3 BE99 CRJ7 CRJ9 DH8C DH8D E170 E190 E295 E75L MD11'
+    ).split(),
+    'Business jets': (
+        'ASTR C25A C25B C25C C25M C510 C550 C560 C56X C680 C68A C700 C750 CL30 CL35 CL60 '
+        'E545 E550 E55P F2TH F900 FA50 FA7X FA8X G150 G280 GA5C GA6C GA7C GALX GL5T GL7T '
+        'GLEX GLF4 GLF5 GLF6 H25B LJ35 LJ40 LJ45 LJ60 SF50'
+    ).split(),
+    'Helicopters': 'A139 ALO2 AS50 B06 B407 B429 EC35 H500 R44'.split(),
+    'Military models': 'C17 H47 H60 P8 T34T T38'.split(),
+}
+
+
+def read_model_info(json_paths):
+    # I use the model names already included in the downloaded aircraft files.
+    names = {}
+    for json_path in json_paths:
+        with gzip.open(json_path, 'rt', encoding='utf-8') as f:
+            for line in f:
+                aircraft = json.loads(line)
+                code, name = aircraft.get('t'), aircraft.get('desc')
+                if code and name:
+                    names.setdefault(code, set()).add(' '.join(name.split()))
+    info = {}
+    for code, descriptions in names.items():
+        group = 'General aviation / utility'
+        for label, codes in MODEL_GROUPS.items():
+            if code in codes:
+                group = label
+        info[code] = {'name': ' / '.join(sorted(descriptions)), 'group': group}
+    return info
 
 
 def read_flight_json(json_path):
@@ -212,6 +246,7 @@ def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
                 trip[key] = [scalar(value) for value in group[col]]
         trips.append(trip)
 
+    model_info = read_model_info(json_paths)
     metadata = {
         'time_origin_utc': time_origin.isoformat(),
         'timestamp_unit': 'seconds since time_origin_utc',
@@ -230,6 +265,8 @@ def convert_flight_json(json_paths, airports_csv, output_dir=OUT):
         'distinct_regional_aircraft': int(df['ICAO24'].nunique()),
         'segment_count': len(trips), 'animation_points': sum(len(t['path']) for t in trips),
         'types': sorted(df['AircraftType'].unique().tolist()),
+        'model_info': {code: model_info.get(code, {'name': 'Description unavailable', 'group': 'Other / unknown'})
+                       for code in sorted(df['AircraftType'].unique())},
         'observation_statistics': {'valid_observations': len(df), 'stale_points_removed': stale_rows,
                                    'duplicate_rows_removed': duplicate_rows, 'invalid_rows_removed': invalid_rows},
         'counting_method': 'Unique aircraft per UTC hour from cleaned observations before animation sampling. Airport selections count full continuous regional tracks that have at least one nearby report associated with that airport. A report is matched to its nearest airport within 5 km, but the entire track remains visible across the study region. A track can be associated with more than one airport. Counts include ground activity and possible overflights, not airport operations.',

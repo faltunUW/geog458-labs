@@ -20,6 +20,7 @@ Then open [the local map](http://127.0.0.1:8787/Farukaltun_finalproject.html). T
 
 - Press Play, move the time slider, or change the playback speed to explore the recorded flights.
 - Choose an airport and aircraft model, or hover over an aircraft for its reported details.
+- Model options include only models with animated tracks, with full names and broad design groups. Hovering over an aircraft shows its model code and group, followed by the full model name. These groups describe the model, rather than confirming a flight's operator or purpose.
 - Select an hour in the chart to move the map to that time.
 - Use Compare airports to view two airport detail maps above hourly charts with matching axes. Both maps use the same zoom and follow the main playback time and aircraft-model filter. Play or pause inside the comparison, or select a chart hour to change the time.
 - Use Hide and Show to manage the left panel, or Reset view to return to the starting view.
@@ -27,6 +28,8 @@ Then open [the local map](http://127.0.0.1:8787/Farukaltun_finalproject.html). T
 ## Dates and datasets
 
 I used the November 12 and 13, 2026 UTC archives. These cover November 11 at 4 p.m. through November 13 at 4 p.m. PST. The map displays Seattle local time and starts at November 12, 11 a.m. PST.
+
+I chose these dates to explore activity before and during the [November 13 FAA nationwide ground stop](https://en.wikipedia.org/wiki/2026_FAA_nationwide_ground_stop), which followed communications problems. The charts label both axes and dates, and mark the [FAA order issued at 12:54 p.m. PST](https://www.fly.faa.gov/ois/oisedit/adv_oisedit_dis?day=11132026&gstop=196093&number=111). The data end at 4 p.m., before the stop was lifted. This context does not establish the cause of every drop in the chart. [Receiver coverage](https://www.adsb.lol/docs/ads-b-faq#why-is-a-flight-missing) can also affect the observations.
 
 Flight observations came from [ADSB.lol](https://www.adsb.lol/docs/open-data/historical), and airport locations came from [OurAirports](https://ourairports.com/data/). The prepared regional data contain 1,731 distinct aircraft. Source links, fields, processing steps, and attribution are in [Data/README.md](Data/README.md).
 

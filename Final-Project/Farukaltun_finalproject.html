@@ -70,8 +70,11 @@ select option { background: #263e54; color: #f1f6fb; }
 summary { cursor: pointer; color: #edf4fa; font-size: 14px; font-weight: 600; }
 .activity-panel .help { margin-top: 7px; }
 .chart { width: 100%; min-width: 0; }
-.chart svg { display: block; width: 100%; height: 145px; overflow: visible; margin-top: 6px; }
+.chart svg { display: block; width: 100%; height: 195px; overflow: visible; margin-top: 6px; }
 .chart text { fill: #bdd0e1; font-family: inherit; font-size: 10px; }
+.chart .chart-date { font-weight: 600; }
+.chart .event-label { fill: var(--sea); font-size: 9px; }
+.chart-context { color: var(--muted); font-size: 12px; line-height: 1.6; margin-top: 12px; }
 .chart .domain, .chart .tick line { stroke: #5c748a; }
 .chart .grid .domain { display: none; }
 .chart .grid line { stroke: #415b71; stroke-opacity: .45; }
@@ -105,7 +108,7 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
 .comparison-grid label { margin-top: 0; }
 .comparison-map { height: 210px; margin-top: 14px; outline: 1px solid #425c74; border-radius: 5px; overflow: hidden; }
 .comparison-grid .chart { margin-top: 15px; }
-.comparison-grid .chart svg { height: 170px; }
+.comparison-grid .chart svg { height: 225px; }
 @media (max-width: 1000px) and (min-width: 721px) {
   .sidebar { width: 325px; left: 12px; top: 12px; }
   .panel-header { padding: 15px; }
@@ -123,7 +126,7 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
   dialog { padding: 19px; }
   .dialog-header h2 { font-size: 20px; }
   .comparison-grid { grid-template-columns: 1fr; gap: 13px; }
-  .comparison-grid .chart svg { height: 170px; }
+  .comparison-grid .chart svg { height: 225px; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
   </style>
@@ -141,46 +144,49 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
   </main>
   <aside id="control-panel" class="sidebar" aria-label="Flight map controls">
     <header class="panel-header">
-      <div><p class="eyebrow">GEOG 458 · FARUK ALTUN</p><h2>Seattle air traffic</h2><p class="subtitle">November 12–13, 2026 · UTC archives</p></div>
+      <div><p class="eyebrow">GEOG 458 · FARUK ALTUN</p><h2>Seattle air traffic</h2><p class="subtitle">Nov. 11–13, 2026 · Seattle time (PST)</p></div>
       <button id="toggle-panel" class="panel-toggle" aria-controls="panel-body" aria-expanded="true" aria-label="Hide map controls">Hide</button>
     </header>
     <div id="panel-body">
       <section class="filter-panel" aria-label="Choose flight observations">
         <label for="airport-filter">Airport</label>
-        <select id="airport-filter" disabled><option value="ALL">All aircraft in the region</option><option value="KSEA">Sea-Tac · SEA</option><option value="KBFI">Boeing Field · BFI</option><option value="KPAE">Paine Field · PAE</option></select>
+        <select id="airport-filter" disabled><option value="ALL">Whole region</option><option value="KSEA">Sea-Tac · SEA</option><option value="KBFI">Boeing Field · BFI</option><option value="KPAE">Paine Field · PAE</option></select>
         <label for="type-filter">Aircraft model</label>
-        <select id="type-filter" disabled><option value="ALL">All aircraft models</option></select>
-        <p class="help">Airport selections follow associated tracks across the whole region. Hover over an aircraft for details.</p>
+        <select id="type-filter" disabled><option value="ALL">All models</option></select>
+        <p id="model-info" class="help" hidden></p>
+        <p class="help">Hover over an aircraft for details.</p>
       </section>
       <section class="playback-panel" aria-label="Flight playback controls">
         <div class="playback-row"><button id="play-stop" class="play-button" aria-pressed="false" disabled><span aria-hidden="true">▶</span> Play</button><div class="clock"><label for="time-slider">Seattle local time</label><time id="time-display">Loading…</time></div></div>
-        <label for="time-slider" class="slider-label">Data time · Seattle (PST)</label>
+        <label for="time-slider" class="slider-label">Timeline</label>
         <input id="time-slider" type="range" min="0" max="172799" value="68400" step="1" aria-label="Choose a playback time" disabled>
         <div class="timeline-bounds"><span>Nov. 11 · 4 p.m.</span><span>Nov. 13 · 4 p.m.</span></div>
-        <label for="playback-speed">Playback speed</label>
+        <label for="playback-speed">Speed</label>
         <select id="playback-speed" disabled><option value="30">30 seconds / second</option><option value="60" selected>1 minute / second</option><option value="300">5 minutes / second</option><option value="900">15 minutes / second</option></select>
         <div class="panel-actions"><button id="reset-view" class="secondary" disabled>Reset view</button><button id="open-comparison" class="secondary" disabled>Compare airports</button></div>
       </section>
       <section class="metrics" aria-label="Selected flight activity">
         <h2 id="area-name">Seattle–Everett region</h2>
-        <div class="metrics-grid"><div><span id="active-count" class="big-number">—</span><span class="metric-label">On the map now</span></div><div><span id="hour-count" class="big-number hour-number">—</span><span class="metric-label">In this hour</span></div></div>
+        <div class="metrics-grid"><div><span id="active-count" class="big-number">—</span><span class="metric-label">On map</span></div><div><span id="hour-count" class="big-number hour-number">—</span><span class="metric-label">This hour</span></div></div>
         <p id="selected-hour" class="help">Loading the observation period…</p>
       </section>
       <details class="activity-panel" open>
         <summary>Hourly activity</summary>
-        <p class="help">Distinct aircraft per hour. Select an hour to explore.</p>
+        <p class="help">Select an hour to explore.</p>
         <div id="hourly-chart" class="chart" aria-label="Hourly observed aircraft activity"></div>
+        <p class="chart-context">Orange: <a href="https://www.fly.faa.gov/ois/oisedit/adv_oisedit_dis?day=11132026&amp;gstop=196093&amp;number=111" target="_blank" rel="noreferrer">FAA ground stop, Nov. 13, 12:54 p.m. PST</a>. Data end at 4 p.m., before it was lifted.</p>
+        <p class="help">Includes ground activity and overflights. <a href="https://www.adsb.lol/docs/ads-b-faq#why-is-a-flight-missing" target="_blank" rel="noreferrer">Coverage may vary.</a></p>
       </details>
       <details class="legend-section">
         <summary>Airport guide</summary>
         <ul class="legend"><li><span class="swatch sea"></span><span>Sea-Tac</span><span class="airport-code">SEA</span></li><li><span class="swatch bfi"></span><span>Boeing Field</span><span class="airport-code">BFI</span></li><li><span class="swatch pae"></span><span>Paine Field, Everett</span><span class="airport-code">PAE</span></li><li><span class="swatch region"></span><span>Other regional tracks</span></li></ul>
-        <p class="help">Select an airport marker to focus the map.</p>
+        <p class="help">Click an airport marker to filter.</p>
       </details>
     <details class="data-card"><summary>About the data</summary>
-      <p>For this project, I used recorded aircraft positions to replay the flights. The map joins nearby observations within short track segments.</p>
-      <p>The two UTC archives cover <strong>Nov. 11, 4 p.m. to Nov. 13, 4 p.m. PST</strong>. All controls and charts display Seattle local time.</p>
-      <p>I count each aircraft once per hour before sampling the animation points. Airport selections follow whole continuous tracks that pass near that airport, including their positions elsewhere in the region. A track can be associated with more than one airport. These counts include ground activity and possible overflights, so they are not takeoff or landing totals.</p>
-      <p>Some hours have fewer observations because of quiet periods or missing reception. I leave long reporting gaps disconnected instead of drawing a route across them.</p>
+      <p>I replay recorded aircraft positions from <strong>Nov. 11, 4 p.m. to Nov. 13, 4 p.m. PST</strong>. The map joins nearby reports and leaves long gaps disconnected.</p>
+      <p>I chose these dates to explore activity before and during the Nov. 13 FAA ground stop: <a href="https://en.wikipedia.org/wiki/2026_FAA_nationwide_ground_stop" target="_blank" rel="noreferrer">event overview</a> and <a href="https://www.faa.gov/newsroom/nationwide-ground-stop-questions-and-answers" target="_blank" rel="noreferrer">FAA explanation</a>.</p>
+      <p>Hourly counts show distinct aircraft on complete regional tracks associated with an airport. Tracks can match multiple airports. Counts include ground activity and overflights, rather than official takeoffs or landings. Quiet periods or missing reception can lower the totals.</p>
+      <p>Model groups describe aircraft design, not ownership or flight purpose.</p>
       <p>Sources: <a href="https://www.adsb.lol/docs/open-data/historical" target="_blank" rel="noreferrer">ADSB.lol historical data</a> (ODbL 1.0) and <a href="https://ourairports.com/data/" target="_blank" rel="noreferrer">OurAirports</a> (public domain).</p>
       <p>AI disclosure: I used code from Labs 5 and 6 as a starting point for the data converter, map, and charts. ChatGPT 6.1Sol helped me adapt and write the code, debug it, test it, and prepare the documentation. The flight project idea, study area, dates, datasets, and design choices came from me.</p>
     </details>
@@ -188,8 +194,8 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
     </div>
   </aside>
   <dialog id="comparison-dialog" aria-labelledby="comparison-title">
-    <div class="dialog-header"><div><p class="eyebrow dark">LOOK A LITTLE CLOSER</p><h2 id="comparison-title">Compare airport tracks</h2></div><button id="close-comparison" class="secondary">Close</button></div>
-    <p id="comparison-note">The airport maps use the same zoom, playback time, and aircraft-model filter. Charts show distinct aircraft per hour on each airport's associated regional tracks. Select a chart hour to change the time.</p>
+    <div class="dialog-header"><h2 id="comparison-title">Compare airports</h2><button id="close-comparison" class="secondary">Close</button></div>
+    <p id="comparison-note">Same zoom, time, and model filter. Select a chart hour to explore.</p>
     <div class="comparison-toolbar"><button id="comparison-play" class="secondary" aria-pressed="false">Play</button><time id="comparison-time"></time></div>
     <div class="comparison-grid">
       <section>
@@ -205,6 +211,7 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
         <div id="comparison-right" class="chart"></div>
       </section>
     </div>
+    <p class="chart-context">Orange: <a href="https://www.fly.faa.gov/ois/oisedit/adv_oisedit_dis?day=11132026&amp;gstop=196093&amp;number=111" target="_blank" rel="noreferrer">FAA ground stop, Nov. 13, 12:54 p.m. PST</a>. Data end at 4 p.m., before it was lifted. Includes ground activity and overflights. <a href="https://www.adsb.lol/docs/ads-b-faq#why-is-a-flight-missing" target="_blank" rel="noreferrer">Coverage may vary.</a></p>
     <p id="comparison-status" role="status"></p>
   </dialog>
   <script>
@@ -212,6 +219,7 @@ dialog::backdrop { background: #091522a8; backdrop-filter: blur(4px); }
 
 const MAPBOX_TOKEN = 'pk.eyJ1IjoiZmFsdHVuIiwiYSI6ImNtdXgwZDJycTAzdWYzMHEzeTAyOWJlazAifQ.zJ_jK-CGtFRupxK45AgFqQ';
 const AREA_COLORS = {ALL: [128, 214, 224], KSEA: [239,151,67], KBFI: [57,180,131], KPAE: [171,135,238], REGION: [209,227,240]};
+const GROUND_STOP_ORDER = '2026-11-13T20:54:00Z';
 const state = {airport:'ALL', type:'ALL', time:68400, playing:false, speed:60, lastFrame:null, lastUI:0, filtered:[], counts:{}, mapReady:false};
 function element(id) { return document.getElementById(id); }
 const dateFormat = new Intl.DateTimeFormat('en-US', {timeZone:'America/Los_Angeles', month:'short', day:'numeric', hour:'numeric', minute:'2-digit', second:'2-digit', timeZoneName:'short'});
@@ -244,6 +252,29 @@ function localDate(seconds) { return new Date(timeOrigin+seconds*1000); }
 function seriesFor(area, type=state.type) { return state.counts[area+'|'+type] || Array(48).fill(0); }
 function selectedHour() { return Math.min(47,Math.floor(state.time/3600)); }
 function rgb(area) { return 'rgb('+AREA_COLORS[area].join(',')+')'; }
+function modelInfo(code) {
+  return metadata.model_info?.[code] || {name:'Description unavailable', group:'Other / unknown'};
+}
+function modelLabel(code) {
+  const name=modelInfo(code).name;
+  return name==='Description unavailable' ? code+' (name unavailable)' : code+': '+name;
+}
+function aircraftTooltip({object}) {
+  if(!object)return null;
+  const info=modelInfo(object.type);
+  return {
+    text:[
+      object.callsign||object.registration||object.aircraftId,
+      object.type+' - '+info.group,
+      info.name,
+      object.registration||object.aircraftId,
+      object.altitude===null?'Altitude not reported':Math.round(object.altitude).toLocaleString()+' ft',
+      object.speed===null?'Speed not reported':object.speed+' knots',
+      dateFormat.format(localDate(state.time))
+    ].join('\n'),
+    style:{backgroundColor:'#f7fbff',color:'#172b3e',padding:'11px 14px'}
+  };
+}
 function mapError(message) { element('map-error').hidden=false; element('map-error').textContent=message; }
 function setPlaying(playing) {
   state.playing=playing;
@@ -262,15 +293,24 @@ function seek(seconds) {
 // I use the D3 chart approach from Lab 6 for the hourly counts.
 function makeChart(container, values, color, sharedMaximum) {
   const node=element(container);
-  const width=Math.max(260,node.clientWidth || 320), height=node.id==='hourly-chart'?145:170;
-  const margin={top:12,right:12,bottom:29,left:36};
+  const width=Math.max(260,node.clientWidth || 320), height=node.id==='hourly-chart'?195:225;
+  const margin={top:42,right:12,bottom:50,left:56};
   const w=width-margin.left-margin.right, h=height-margin.top-margin.bottom;
   d3.select(node).selectAll('*').remove();
   const svg=d3.select(node).append('svg').attr('viewBox',`0 0 ${width} ${height}`).attr('role','img').attr('aria-label','Distinct observed aircraft per hour, in Seattle local time');
   svg.append('title').text('Hourly distinct aircraft. All times are Pacific Standard Time.');
+  svg.append('text').attr('class','chart-date').attr('x',margin.left).attr('y',13).text('Nov 11–13, 2026');
+  svg.append('text').attr('class','axis-title').attr('x',margin.left+w/2).attr('y',height-4).attr('text-anchor','middle').text('Date and time (PST)');
+  svg.append('text').attr('class','axis-title').attr('transform','rotate(-90)').attr('x',-(margin.top+h/2)).attr('y',12).attr('text-anchor','middle').text('Distinct aircraft');
   const plot=svg.append('g').attr('transform',`translate(${margin.left},${margin.top})`);
   const x=d3.scaleLinear().domain([0,47]).range([0,w]);
   const y=d3.scaleLinear().domain([0,Math.max(1,sharedMaximum || d3.max(values))*1.1]).nice().range([h,0]);
+  // I mark the FAA order so the event has a clear place on the shared timeline.
+  const stopHour=(Date.parse(GROUND_STOP_ORDER)-timeOrigin)/3600000;
+  const stopX=x(stopHour);
+  plot.append('rect').attr('x',stopX).attr('y',0).attr('width',w-stopX).attr('height',h).attr('fill','#ef9743').attr('opacity',.08);
+  plot.append('line').attr('class','ground-stop-marker').attr('x1',stopX).attr('x2',stopX).attr('y1',0).attr('y2',h).attr('stroke','#ef9743').attr('stroke-dasharray','4 3').append('title').text('FAA ground stop order: Nov 13, 2026, 12:54 p.m. PST');
+  svg.append('text').attr('class','event-label').attr('x',margin.left+stopX-4).attr('y',margin.top-8).attr('text-anchor','end').text('FAA order');
   plot.append('g').attr('class','grid').call(d3.axisLeft(y).ticks(3).tickSize(-w).tickFormat(''));
   plot.append('g').call(d3.axisLeft(y).ticks(3).tickSize(0).tickPadding(7));
   const ticks=w<360?[0,24,47]:w<650?[0,16,32,47]:[0,8,16,24,32,40,47];
@@ -300,7 +340,7 @@ function updateTimeUI(activeCount) {
   element('time-slider').value=String(Math.floor(state.time));
   element('time-slider').setAttribute('aria-valuetext',dateFormat.format(date));
   element('hour-count').textContent=seriesFor(state.airport)[hour].toLocaleString();
-  element('selected-hour').textContent=hourFormat.format(localDate(hour*3600))+' · '+(state.type==='ALL'?'all aircraft models':state.type);
+  element('selected-hour').textContent=hourFormat.format(localDate(hour*3600))+(state.type==='ALL'?'':' · '+state.type);
   if(activeCount!==undefined) element('active-count').textContent=activeCount.toLocaleString();
   for(const chart of [chartView,...comparisonCharts]) {
     if(chart) chart.cursor.attr('x1',chart.x(Math.min(47,state.time/3600))).attr('x2',chart.x(Math.min(47,state.time/3600)));
@@ -316,7 +356,7 @@ function setupComparisonMaps() {
     }
     const view={id, airport:null, filtered:[], ready:false};
     view.map=new mapboxgl.Map({container:id, style:'mapbox://styles/mapbox/dark-v11', center:[-122.3,47.6], zoom:10.5, projection:'mercator', interactive:false});
-    view.overlay=new deck.MapboxOverlay({layers:[]});
+    view.overlay=new deck.MapboxOverlay({layers:[],getTooltip:aircraftTooltip});
     view.map.addControl(view.overlay);
     view.map.on('load',()=>{
       view.ready=true;
@@ -350,7 +390,7 @@ function updateComparison() {
       element(view.id).setAttribute('aria-label',airport.name+' detail map');
     }
   });
-  element('comparison-status').textContent=airportName(left.value)+' and '+airportName(right.value)+' · '+(state.type==='ALL'?'all aircraft models':state.type)+'. Counts describe observed presence, including possible overflights.';
+  element('comparison-status').textContent=state.type==='ALL'?'All models':modelLabel(state.type);
   renderComparisonMaps();
   updateTimeUI();
 }
@@ -370,6 +410,8 @@ function focusMap() {
 function applyFilters(moveMap=true) {
   state.airport=element('airport-filter').value;
   state.type=element('type-filter').value;
+  element('model-info').hidden=state.type==='ALL';
+  element('model-info').textContent=state.type==='ALL'?'':modelInfo(state.type).group;
   state.filtered=trips.filter(function(trip) {
     const airportMatches=state.airport==='ALL'||trip.airports.includes(state.airport);
     const modelMatches=state.type==='ALL'||trip.type===state.type;
@@ -377,7 +419,7 @@ function applyFilters(moveMap=true) {
   });
   element('area-name').textContent=airportName(state.airport);
   element('map-area-label').textContent=airportName(state.airport).toUpperCase();
-  element('status').textContent=state.filtered.length ? metadata.distinct_regional_aircraft.toLocaleString()+' aircraft · 48 hours of observations loaded.' : 'No matching tracks. Try another airport or aircraft model.';
+  element('status').textContent=state.filtered.length ? metadata.distinct_regional_aircraft.toLocaleString()+' aircraft loaded.' : 'No matching tracks. Try another airport or model.';
   drawHourlyChart();
   if(element('comparison-dialog').open)updateComparison();
   renderFrame();
@@ -453,7 +495,7 @@ function setupMap() {
   mapboxgl.accessToken=MAPBOX_TOKEN;
   map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',bounds:regionBounds,fitBoundsOptions:{padding:mapPadding()},attributionControl:true});
   map.addControl(new mapboxgl.NavigationControl({showCompass:true}),'top-right');
-  overlay=new deck.MapboxOverlay({layers:[],getTooltip:({object})=>object?{text:[object.callsign||object.registration||object.aircraftId,object.type+' · '+(object.registration||object.aircraftId),object.altitude===null?'Altitude not reported':Math.round(object.altitude).toLocaleString()+' ft',object.speed===null?'Speed not reported':object.speed+' knots',dateFormat.format(localDate(state.time))].join('\n'),style:{backgroundColor:'#f7fbff',color:'#172b3e',padding:'11px 14px'}}:null});
+  overlay=new deck.MapboxOverlay({layers:[],getTooltip:aircraftTooltip});
   map.addControl(overlay);
   map.on('error',event=>{if(event.error?.status===401||event.error?.status===403)mapError('Mapbox could not authorize this map. Check the course Mapbox token in Farukaltun_finalproject.html.');else if(!state.mapReady)mapError('The map could not load. Check your internet connection and Mapbox token. The playback controls and charts can still be explored.');});
   map.on('load',()=>{
@@ -482,7 +524,20 @@ async function main() {
       if(!state.counts[key]) state.counts[key]=Array(48).fill(0);
       state.counts[key][+row.hour_index]=+row.distinct_aircraft;
     }
-    for(const type of metadata.types){const option=document.createElement('option');option.value=type;option.textContent=type;element('type-filter').append(option);}
+    // I only list models that have paths in the animation.
+    const models=Array.from(new Set(trips.map(trip=>trip.type))).sort();
+    const groups=Array.from(new Set(models.map(code=>modelInfo(code).group))).sort();
+    for(const group of groups) {
+      const options=document.createElement('optgroup');
+      options.label=group;
+      for(const code of models.filter(code=>modelInfo(code).group===group)) {
+        const option=document.createElement('option');
+        option.value=code;
+        option.textContent=modelLabel(code);
+        options.append(option);
+      }
+      element('type-filter').append(options);
+    }
     ['airport-filter','type-filter','reset-view','open-comparison','play-stop','playback-speed','time-slider'].forEach(id=>element(id).disabled=false);
     element('time-slider').max=String(metadata.duration_seconds-1);
     element('airport-filter').addEventListener('change',()=>applyFilters());
@@ -512,7 +567,7 @@ async function main() {
     element('control-panel').addEventListener('toggle',()=>{drawHourlyChart();if(state.mapReady)focusMap();},true);
     setupMap();
     applyFilters(false);
-    element('status').textContent=metadata.distinct_regional_aircraft.toLocaleString()+' aircraft · 48 hours of observations loaded.';
+    element('status').textContent=metadata.distinct_regional_aircraft.toLocaleString()+' aircraft loaded.';
     requestAnimationFrame(animate);
   }catch(error){element('status').textContent=error.message;mapError(error.message+' Open this project through a local HTTP server, as described in README.md.');console.error(error);}
 }
