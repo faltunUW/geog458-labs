@@ -1,4 +1,4 @@
-# Seattle Area Air Traffic Through the Day
+# Seattle Area Air Traffic Tracker
 
 GEOG 458 final project by Faruk Altun.
 
